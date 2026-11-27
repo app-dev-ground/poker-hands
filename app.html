@@ -254,6 +254,25 @@ html.discreet body::after{content:"";position:fixed;inset:0;background:#000;opac
 .discreet .hc:not(.peek) .cd{background:var(--line)!important;color:transparent!important;box-shadow:none}
 .discreet .hc:not(.peek) .cd i{visibility:hidden}
 .hc{cursor:default}
+.cd.u{background:var(--muted)}
+.rk.unk{color:var(--muted)}
+.st.u{background:var(--muted);font-weight:700;font-size:22px}
+.cg.u{background:var(--muted)}
+.ranks{grid-template-columns:repeat(8,1fr)!important}
+.suits{grid-template-columns:repeat(5,1fr)!important}
+.pad-tip{margin:8px 0 0;font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.dock-note{margin:0;text-align:center;font-size:12.5px;color:var(--muted)}
+.wu-board{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;background:var(--felt);border-radius:12px;padding:10px}
+.wlist{display:flex;flex-direction:column;gap:6px}
+.wrow{display:flex;align-items:center;gap:10px;background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:8px 10px}
+.wrow.won{border-color:var(--good)}
+.wname{font-weight:700;min-width:44px;line-height:1.1}.wname small{display:block;font-weight:500;color:var(--muted);font-size:11px}
+.wcards{flex:1;display:flex;justify-content:flex-start;padding:4px;border-radius:8px;min-width:0}
+.wcards:active{background:var(--surface-2)}
+.wbtn{flex:none;height:40px;min-width:56px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font-weight:700;font-size:14px;color:var(--muted)}
+.wbtn.on{background:var(--good);border-color:var(--good);color:#fff}
+.fields label.chk{flex-direction:row;align-items:center;gap:8px;grid-column:1/-1;font-size:14px;color:var(--ink)}
+.fields label.chk input{width:20px;height:20px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:380px){.seat{width:50px}.seat .p{font-size:12.5px}.rk{font-size:19px}}
 </style>
@@ -267,7 +286,7 @@ html.discreet body::after{content:"";position:fixed;inset:0;background:#000;opac
 /* ============ constants ============ */
 const POS={2:['BTN','BB'],3:['BTN','SB','BB'],4:['CO','BTN','SB','BB'],5:['HJ','CO','BTN','SB','BB'],6:['LJ','HJ','CO','BTN','SB','BB'],7:['UTG','LJ','HJ','CO','BTN','SB','BB'],8:['UTG','UTG+1','LJ','HJ','CO','BTN','SB','BB'],9:['UTG','UTG+1','UTG+2','LJ','HJ','CO','BTN','SB','BB'],10:['UTG','UTG+1','UTG+2','MP','LJ','HJ','CO','BTN','SB','BB']};
 const SUITS=['s','h','d','c'], SYM={s:'♠',h:'♥',d:'♦',c:'♣'}, RANKS='AKQJT98765432'.split('');
-const GAMES={NLHE:{name:"NL Hold'em",cards:2,hh:"Hold'em No Limit"},PLO:{name:'PLO',cards:4,hh:'Omaha Pot Limit'},PLO5:{name:'PLO 5-card',cards:5,hh:'5 Card Omaha Pot Limit'},DBPLO:{name:'Double Board PLO',short:'DB PLO',cards:4,hh:'Omaha Pot Limit',dbl:true}};
+const GAMES={NLHE:{name:"NL Hold'em",cards:2,hh:"Hold'em No Limit"},PLO:{name:'PLO',cards:4,hh:'Omaha Pot Limit'},PLO5:{hidden:true,name:'PLO 5-card',cards:5,hh:'5 Card Omaha Pot Limit'},DBPLO:{name:'Double Board PLO',short:'DB PLO',cards:4,hh:'Omaha Pot Limit',dbl:true}};
 const isDbl=h=>!!(GAMES[h.game]||{}).dbl, b2=h=>h.board2||(h.board2=[]), gShort=g=>(GAMES[g]&&GAMES[g].short)||g;
 const TAGS=['Hard decision','Close','Solver','Hero call','Bluff','Cooler','Misplayed','Big pot'];
 const HOT=new Set(['Hard decision','Close','Solver']);
@@ -281,7 +300,8 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 function newHand(){
   const s=DB.settings;
-  return {id:uid(),ts:Date.now(),game:s.game,sb:s.sb,bb:s.bb,straddle:s.straddle,ante:s.ante,cur:s.cur,n:s.n,heroPos:null,heroStack:s.heroStack,stacks:{},hero:[],actions:[],board:[],board2:[],shown:{},winners:[],winners2:[],net:'',tags:[],notes:'',venue:s.venue||'',ended:null};
+  const rk=(s.rakeByVenue&&s.rakeByVenue[s.venue||''])||s.rake||{pct:0,cap:0,nfnd:true};
+  return {rake:{...rk},id:uid(),ts:Date.now(),game:s.game,sb:s.sb,bb:s.bb,straddle:s.straddle,ante:s.ante,cur:s.cur,n:s.n,heroPos:null,heroStack:s.heroStack,stacks:{},hero:[],actions:[],board:[],board2:[],shown:{},winners:[],winners2:[],net:'',tags:[],notes:'',venue:s.venue||'',ended:null};
 }
 function samples(){
   const t=Date.now();
@@ -309,7 +329,8 @@ function money(h,x,sign){if(!forceCur&&typeof DB!=='undefined'&&DB.settings&&DB.
 function moneyC(h,x,sign){x=r2(x);const s=(Math.abs(x)%1?Math.abs(x).toFixed(2):String(Math.abs(x)));return (x<0?'−':(sign&&x>0?'+':''))+(h.cur||'$')+s}
 function bbs(h,x){const v=x/h.bb;return (Math.abs(v)>=10?Math.round(v):Math.round(v*10)/10)+'bb'}
 function roundChip(h,v){return h.bb>=2?Math.max(1,Math.round(v)):Math.round(v*4)/4}
-function card(c){if(!c)return '<span class="cd x"> </span>';return `<span class="cd ${c[1]}">${c[0]=='T'?'10':c[0]}<i>${SYM[c[1]]}</i></span>`}
+function card(c){if(!c)return '<span class="cd x"> </span>';const r=c[0],u=c[1];return `<span class="cd ${u=='x'?'u':u}">${r=='x'?'?':r=='T'?'10':r}<i>${u=='x'?'&nbsp;':SYM[u]}</i></span>`}
+const full=c=>c&&c[0]!='x'&&c[1]!='x';
 function cards(arr,cls=''){return `<span class="cards ${cls}">${arr.map(card).join('')}</span>`}
 function cardTxt(c){return c?c[0]+c[1]:'??'}
 function pName(h,p){return p===h.heroPos?'You':p}
@@ -388,13 +409,16 @@ function settle(h,S){
   let total=S.dead;for(const k in S.P)total+=inv(k);total=r2(total);
   const dbl=isDbl(h)&&S.done!=='won',Ws=dbl?[winnersOf(h,S,1),winnersOf(h,S,2)]:[winnersOf(h,S,1)];
   const W=[...new Set(Ws.flat())];
+  const rk=h.rake||{},flop=S.street>=1||S.done==='showdown'||h.board.length>=3;
+  let rake=0;if(num(rk.pct)>0&&S.done&&!(rk.nfnd&&!flop)){rake=total*num(rk.pct)/100;if(num(rk.cap)>0)rake=Math.min(rake,num(rk.cap));rake=r2(rake)}
+  const keep=total>0?(total-rake)/total:1;
   let net=null;const hi=S.P[h.heroPos]?inv(h.heroPos):0;
   if(Ws.every(w=>w.length)&&S.P[h.heroPos]){
     let el=S.dead;for(const k in S.P)el+=Math.min(inv(k),hi);el=Math.min(el,total);
-    net=-hi;Ws.forEach(w=>{if(w.includes(h.heroPos))net+=el/Ws.length/w.length});
+    net=-hi;Ws.forEach(w=>{if(w.includes(h.heroPos))net+=el*keep/Ws.length/w.length});
   }
   if(h.net!==''&&h.net!=null&&isFinite(num(h.net))&&String(h.net).trim()!=='')net=num(h.net);
-  return {u,total,W,Ws,net:net==null?null:r2(net),heroInv:r2(hi)};
+  return {u,total,rake,W,Ws,net:net==null?null:r2(net),heroInv:r2(hi)};
 }
 
 /* ============ text: labels, hand history, solver spot ============ */
@@ -451,10 +475,10 @@ function toHH(h){
   const sd=S.done==='showdown';
   if(sd){L.push('*** SHOW DOWN ***');
     alive(S).forEach(x=>{const c=x.pos===h.heroPos?h.hero:(h.shown[x.pos]||[]);if(c.length)L.push(`${nm(x.pos)}: shows [${c.map(cardTxt).join(' ')}]`)})}
-  const won={};st.Ws.forEach(w=>w.forEach(p=>won[p]=(won[p]||0)+st.total/st.Ws.length/w.length));
-  if(st.Ws.every(w=>w.length))st.Ws.forEach((w,k)=>w.forEach(p=>L.push(`${nm(p)} collected ${m(st.total/st.Ws.length/w.length)} from ${st.Ws.length>1?(k?'second':'first')+' board':'pot'}`)));
+  const paid=st.total-st.rake;const won={};st.Ws.forEach(w=>w.forEach(p=>won[p]=(won[p]||0)+paid/st.Ws.length/w.length));
+  if(st.Ws.every(w=>w.length))st.Ws.forEach((w,k)=>w.forEach(p=>L.push(`${nm(p)} collected ${m(paid/st.Ws.length/w.length)} from ${st.Ws.length>1?(k?'second':'first')+' board':'pot'}`)));
   L.push('*** SUMMARY ***');
-  L.push(`Total pot ${m(st.total)} | Rake $0`);
+  L.push(`Total pot ${m(st.total)} | Rake ${m(st.rake)}`);
   if(b.length)L.push(`${dbl&&bb2.length?'FIRST ':''}Board [${b.join(' ')}]`);
   if(dbl&&bb2.length)L.push(`SECOND Board [${bb2.join(' ')}]`);
   cw.forEach(p=>{const x=S.P[p];let d=`Seat ${seat(p)}: ${nm(p)}${p=='BTN'?' (button)':''}`;
@@ -469,7 +493,7 @@ function toSpot_(h){
   const S=sim(h),st=settle(h,S),G=GAMES[h.game]||GAMES.NLHE,mm=x=>money(h,x),b=h.board.map(cardTxt);
   const L=[];
   L.push(`${G.name} ${mm(h.sb)}/${mm(h.bb)}${h.straddle?' straddle '+mm(h.straddle):''}${h.ante?' BB ante '+mm(h.ante):''} · ${h.n}-handed${h.venue?' · '+h.venue:''}`);
-  L.push(`Hero: ${h.heroPos} [${h.hero.map(cardTxt).join(' ')||'?'}] · stack ${mm(stackOf(h,h.heroPos))} (${bbs(h,stackOf(h,h.heroPos))})`);
+  L.push(`Hero: ${h.heroPos||'?'} [${h.hero.map(cardTxt).join(' ')||'?'}] · stack ${mm(stackOf(h,h.heroPos))} (${bbs(h,stackOf(h,h.heroPos))})`);
   const vs=POS[h.n].filter(p=>p!==h.heroPos&&S.ev.some(e=>e.p==p&&e.s>=0&&e.t!='f'));
   if(vs.length)L.push('Villains: '+vs.map(p=>`${p} ${mm(stackOf(h,p))}`).join(', '));
   for(let s=0;s<=3;s++){
@@ -481,6 +505,7 @@ function toSpot_(h){
   }
   Object.entries(h.shown||{}).forEach(([p,c])=>c.length&&L.push(`${p} shows [${c.map(cardTxt).join(' ')}]`));
   if(st.net!=null)L.push(`Result: Hero ${money(h,st.net,true)} (${st.net>=0?'+':''}${bbs(h,st.net)})`);
+  if(st.rake)L.push(`Rake taken: ${mm(st.rake)}`);
   if(h.tags.length)L.push('Tags: '+h.tags.join(', '));
   if(h.notes)L.push('Notes: '+h.notes);
   return L.join('\n');
@@ -597,27 +622,30 @@ function padHTML(target,arr,max,title){
   let s=`<div class="pad"><div class="slots">${Array.from({length:max},(_,i)=>`<button class="slot ${i==arr.length?'next':''}" data-a="unpick" data-v="${i}" aria-label="${arr[i]?'Remove '+arr[i]:'Empty slot'}">${card(arr[i])}</button>`).join('')}<span class="pad-hint">${title||''}<button class="mini" data-a="cardmode">${grid?'Rank + suit':'All cards'}</button></span></div>`;
   if(grid){
     s+=`<div class="cgrid">${SUITS.map(x=>RANKS.map(r=>{const c=r+x,u=used.has(c)||arr.includes(c);return `<button class="cg ${x}" data-a="cardtap" data-v="${c}" ${u||arr.length>=max?'disabled':''} aria-label="${c}">${r=='T'?'10':r}</button>`}).join('')).join('')}</div>`;
-    s+=`<div class="row" style="margin-top:6px"><button class="mini wide" data-a="unpick" data-v="${arr.length-1}" ${arr.length?'':'disabled'}>⌫ Remove last card</button></div></div>`;
+    s+=`<div class="cgrid" style="margin-top:3px">${RANKS.map(r=>`<button class="cg u" data-a="cardtap" data-v="${r}x" ${arr.length>=max?'disabled':''} aria-label="${r} any suit">${r=='T'?'10':r}</button>`).join('')}</div>`;
+    s+=`<div class="suits" style="margin-top:6px">${SUITS.map(x=>`<button class="st ${x}" style="height:40px;font-size:18px" data-a="cardtap" data-v="x${x}" ${arr.length>=max?'disabled':''} aria-label="Unknown ${x}">?${SYM[x]}</button>`).join('')}<button class="st u" style="height:40px;font-size:18px" data-a="cardtap" data-v="xx" ${arr.length>=max?'disabled':''}>??</button></div>`;
+    s+=`<div class="row" style="margin-top:6px"><button class="mini wide" data-a="unpick" data-v="${arr.length-1}" ${arr.length?'':'disabled'}>⌫ Remove last card</button>${arr.length<max?`<button class="mini wide" data-a="skip-cards">Skip · leave unknown</button>`:''}</div></div>`;
     return s;
   }
-  s+=`<div class="ranks">${RANKS.map(r=>`<button class="rk ${sel.r==r?'on':''}" data-a="rank" data-v="${r}" ${SUITS.every(x=>used.has(r+x)||arr.includes(r+x))?'disabled':''}>${r=='T'?'10':r}</button>`).join('')}<button class="rk" data-a="unpick" data-v="${arr.length-1}" ${arr.length?'':'disabled'} aria-label="Delete last card">⌫</button></div>`;
-  s+=`<div class="suits">${SUITS.map(x=>`<button class="st ${x} ${sel.s==x?'on':''}" data-a="suit" data-v="${x}" ${sel.r&&(used.has(sel.r+x)||arr.includes(sel.r+x))?'disabled':''} aria-label="${({s:'spades',h:'hearts',d:'diamonds',c:'clubs'})[x]}">${SYM[x]}</button>`).join('')}</div></div>`;
+  s+=`<div class="ranks">${RANKS.map(r=>`<button class="rk ${sel.r==r?'on':''}" data-a="rank" data-v="${r}" ${SUITS.every(x=>used.has(r+x)||arr.includes(r+x))&&false?'disabled':''}>${r=='T'?'10':r}</button>`).join('')}<button class="rk unk ${sel.r=='x'?'on':''}" data-a="rank" data-v="x" aria-label="Unknown rank">?</button><button class="rk" data-a="unpick" data-v="${arr.length-1}" ${arr.length?'':'disabled'} aria-label="Delete last card">⌫</button></div>`;
+  s+=`<div class="suits">${SUITS.map(x=>`<button class="st ${x} ${sel.s==x?'on':''}" data-a="suit" data-v="${x}" ${sel.r&&sel.r!='x'&&(used.has(sel.r+x)||arr.includes(sel.r+x))?'disabled':''} aria-label="${({s:'spades',h:'hearts',d:'diamonds',c:'clubs'})[x]}">${SYM[x]}</button>`).join('')}<button class="st u ${sel.s=='x'?'on':''}" data-a="suit" data-v="x" aria-label="Unknown suit">?</button></div>`;
+  s+=`<p class="pad-tip">Don't know it all? Tap a rank then <b>?</b> for rank only, <b>?</b> then a suit for suit only.${arr.length<max?` <button class="mini" data-a="skip-cards">Skip · leave unknown</button>`:''}</p></div>`;
   return s;
 }
-function allUsed(h){return [...h.hero,...h.board,...(h.board2||[]),...Object.values(h.shown||{}).flat()]}
-function pickArr(){const t=ui.pick;if(!t)return null;if(t.target=='hero')return D.hero;if(t.target=='board')return D.board;if(t.target=='board2')return b2(D);return D.shown[t.target]||(D.shown[t.target]=[])}
+function allUsed(h){return [...h.hero,...h.board,...(h.board2||[]),...Object.values(h.shown||{}).flat()].filter(full)}
+function pickArr(){const t=ui.pick;if(!t)return null;if(t.target=='hero'||t.target=='@hero')return D.hero;if(t.target=='board')return D.board;if(t.target=='board2')return b2(D);return D.shown[t.target]||(D.shown[t.target]=[])}
 const inModal=()=>ui.pick&&!['hero','board','board2'].includes(ui.pick.target);
 
 /* ---- setup ---- */
 function tableTop(h){
-  let html=`<div class="sec"><div class="lbl">Game</div><div class="seg">${Object.keys(GAMES).map(g=>`<button class="${h.game==g?'on':''}" data-a="game" data-v="${g}">${gShort(g)}</button>`).join('')}</div></div>`;
+  let html=`<div class="sec"><div class="lbl">Game</div><div class="seg">${Object.keys(GAMES).filter(g=>!GAMES[g].hidden||h.game==g).map(g=>`<button class="${h.game==g?'on':''}" data-a="game" data-v="${g}">${gShort(g)}</button>`).join('')}</div></div>`;
   html+=`<div class="sec"><div class="lbl">Players at the table</div><div class="grid-btns g9">${[2,3,4,5,6,7,8,9,10].map(n=>`<button class="gb ${h.n==n?'on':''}" data-a="n" data-v="${n}">${n}</button>`).join('')}</div></div>`;
   const P=POS[h.n];
   html+=`<div class="sec"><div class="lbl">Your position</div><div class="grid-btns" style="grid-template-columns:repeat(${P.length<=5?P.length:Math.ceil(P.length/2)},1fr)">${P.map(p=>`<button class="gb sm ${h.heroPos==p?'on':''}" data-a="hpos" data-v="${p}">${p}</button>`).join('')}</div></div>`;
   return html;
 }
 function stakesBox(h){
-  return `<div class="sec"><details ${ui.stakesOpen?'open':''} id="stakesBox"><summary>Stakes ${moneyC(h,h.sb)}/${moneyC(h,h.bb)}${h.straddle?' · str '+moneyC(h,h.straddle):''}${h.ante?' · ante '+moneyC(h,h.ante):''} · stack ${moneyC(h,h.heroStack)}${h.venue?' · '+esc(h.venue):''}</summary>
+  return `<div class="sec"><details ${ui.stakesOpen?'open':''} id="stakesBox"><summary>Stakes ${moneyC(h,h.sb)}/${moneyC(h,h.bb)}${h.straddle?' · str '+moneyC(h,h.straddle):''}${h.ante?' · ante '+moneyC(h,h.ante):''} · stack ${moneyC(h,h.heroStack)}${h.venue?' · '+esc(h.venue):''}${num((h.rake||{}).pct)>0?` · rake ${num(h.rake.pct)}%${num(h.rake.cap)>0?' cap '+moneyC(h,h.rake.cap):''}`:''}</summary>
     <div class="fields">
       <label>Small blind<input id="f-sb" data-f="sb" inputmode="decimal" value="${h.sb}"></label>
       <label>Big blind<input id="f-bb" data-f="bb" inputmode="decimal" value="${h.bb}"></label>
@@ -625,6 +653,9 @@ function stakesBox(h){
       <label>BB ante (0 = none)<input id="f-ante" data-f="ante" inputmode="decimal" value="${h.ante||0}"></label>
       <label>Your stack<input id="f-hs" data-f="heroStack" inputmode="decimal" value="${h.heroStack}"></label>
       <label>Session / venue<input id="f-venue" data-f="venue" value="${esc(h.venue)}" placeholder="e.g. Aria 1/3"></label>
+      <label>Rake %<input id="f-rpct" data-r="pct" inputmode="decimal" value="${(h.rake||{}).pct||0}"></label>
+      <label>Rake cap (${h.cur||'$'}, 0 = none)<input id="f-rcap" data-r="cap" inputmode="decimal" value="${(h.rake||{}).cap||0}"></label>
+      <label class="chk"><input type="checkbox" id="f-rnf" data-r="nfnd" ${(h.rake||{}).nfnd!==false?'checked':''}> No flop, no drop</label>
     </div></details></div>`;
 }
 function rSetup(){
@@ -639,8 +670,7 @@ function rSetup(){
     <p class="muted" style="margin:0 0 8px">Leave blank to use your stack. You can also hold a seat on the table to change it.</p>
     <div class="stacks">${P.map(p=>`<label class="${p==h.heroPos?'me':''}">${p==h.heroPos?'You':p}<input id="st-${p}" data-st="${p}" inputmode="decimal" placeholder="${h.heroStack}" value="${p==h.heroPos?'':esc(h.stacks[p]??'')}" ${p==h.heroPos?'disabled':''}></label>`).join('')}</div></details></div>`;
   app.innerHTML=html;
-  const ok=!!h.heroPos;
-  setDock(`<button class="big primary" data-a="start" ${ok?'':'disabled'}>${ok?(h.hero.length<G.cards?'Start action (cards optional)':'Start action →'):'Pick your position'}</button>`);
+  setDock(`<button class="big primary" data-a="start">Start action →</button>${h.heroPos?'':'<p class="dock-note">No position picked. You can still log the action.</p>'}`);
 }
 
 /* ---- quick capture ---- */
@@ -659,7 +689,7 @@ function rQuick(){
   html+=`<div class="sec"><div class="lbl">What happened?</div><textarea id="f-notes" data-f="notes" placeholder="e.g. UTG opens 15, I 3-bet 50 w/ AQo, he jams 300. Fold?">${esc(h.notes)}</textarea></div>`;
   html+=stakesBox(h);
   app.innerHTML=html;
-  setDock(`<button class="big primary" data-a="save" ${h.heroPos?'':'disabled'}>${h.heroPos?'Save · finish later':'Pick your position'}</button>`);
+  setDock(`<button class="big primary" data-a="save">Save · finish later</button>`);
 }
 function tagsHTML(h){return `<div class="sec"><div class="lbl">Why log this hand?</div><div class="winners">${[...TAGS,...h.tags.filter(t=>!TAGS.includes(t))].map(t=>`<button class="chip ${h.tags.includes(t)?'on':''}" data-a="tag" data-v="${esc(t)}">${esc(t)}</button>`).join('')}<button class="chip" data-a="newtag">+ Tag</button></div></div>`}
 
@@ -752,14 +782,19 @@ function sizingHTML(h,S){
 function rFinish(){
   const h=D,S=sim(h),st=settle(h,S);
   const live=alive(S),sd=S.done!=='won';
-  let html=header('Wrap up',`${h.heroPos} · pot ${money(h,st.total)}`,`<button class="icon-btn" data-a="back-action" aria-label="Back to actions">${I.back}</button>`);
+  let html=header('Wrap up',`${h.heroPos||'?'} · pot ${money(h,st.total)}${st.rake?' · rake '+money(h,st.rake):''}`,`<button class="icon-btn" data-a="back-action" aria-label="Back to actions">${I.back}</button>`);
+  const brds=h.board.length?`<div class="sec wu-board">${cards(h.board,'sm')}${isDbl(h)&&b2(h).length?cards(b2(h),'sm'):''}</div>`:'';
   if(sd){
-    const wrow=(k,title)=>`<div class="sec"><div class="lbl">${title} <span>tap 2+ for a split</span></div><div class="winners">${live.map(x=>`<button class="chip ${((k==2?h.winners2:h.winners)||[]).includes(x.pos)?'on':''}" data-a="win" data-v="${k}:${x.pos}">${pName(h,x.pos)}</button>`).join('')}</div></div>`;
-    html+=isDbl(h)?wrow(1,'Board 1 winner (half pot)')+wrow(2,'Board 2 winner (half pot)'):wrow(1,'Who won the pot?');
-    const vil=live.filter(x=>x.pos!==h.heroPos);
-    if(vil.length)html+=`<div class="sec"><div class="lbl">Cards shown <span>optional</span></div><div class="btn-line">${vil.map(x=>`<button class="list-btn" data-a="show" data-v="${x.pos}"><span>${x.pos}</span>${cards((h.shown[x.pos]||[]).length?h.shown[x.pos]:[null,null],'sm')}</button>`).join('')}</div></div>`;
-  }
-  html+=`<div class="sec"><div class="lbl">Your result <span>${st.net==null?'pick a winner or type it':'auto · rake ignored'}</span></div><div class="netbox"><b class="${st.net>0?'pos':st.net<0?'neg':''}">${st.net==null?'–':money(h,st.net,true)}</b><button class="mini" data-a="netsign" aria-label="Flip sign">±</button><input id="f-net" data-f="net" inputmode="decimal" placeholder="override ${h.cur||'$'}" value="${esc(h.net)}" aria-label="Override result"></div></div>`;
+    const dbl=isDbl(h);
+    html+=brds+`<div class="sec"><div class="lbl">${dbl?'Who won each board?':'Who won the pot?'} <span>tap cards to add them · pick 2+ to split</span></div><div class="wlist">${live.map(x=>{
+      const isH=x.pos===h.heroPos,cs=isH?h.hero:(h.shown[x.pos]||[]),n=GAMES[h.game].cards;
+      const w1=(h.winners||[]).includes(x.pos),w2=(h.winners2||[]).includes(x.pos);
+      return `<div class="wrow ${w1||w2?'won':''}"><span class="wname">${pName(h,x.pos)}${isH?'':`<small>${x.pos}</small>`}</span>
+        <button class="wcards ${n>2?'xs':'sm'}" data-a="show" data-v="${x.pos}" aria-label="Cards for ${x.pos}">${cards(cs.length?cs:Array(Math.min(n,4)).fill(null))}</button>
+        ${dbl?`<button class="wbtn ${w1?'on':''}" data-a="win" data-v="1:${x.pos}">B1</button><button class="wbtn ${w2?'on':''}" data-a="win" data-v="2:${x.pos}">B2</button>`
+          :`<button class="wbtn ${w1?'on':''}" data-a="win" data-v="1:${x.pos}">${w1?'Won':'Win?'}</button>`}</div>`}).join('')}</div></div>`;
+  }else html+=brds;
+  html+=`<div class="sec"><div class="lbl">Your result <span>${st.net==null?'pick a winner or type it':st.rake?'auto · after '+money(h,st.rake)+' rake':'auto · no rake set'}</span></div><div class="netbox"><b class="${st.net>0?'pos':st.net<0?'neg':''}">${st.net==null?'–':money(h,st.net,true)}</b><button class="mini" data-a="netsign" aria-label="Flip sign">±</button><input id="f-net" data-f="net" inputmode="decimal" placeholder="override ${h.cur||'$'}" value="${esc(h.net)}" aria-label="Override result"></div></div>`;
   html+=tagsHTML(h);
   html+=`<div class="sec"><div class="lbl">Notes</div><textarea id="f-notes" data-f="notes" placeholder="What made it hard? Reads on villain, timing, table image…">${esc(h.notes)}</textarea></div>`;
   app.innerHTML=html;
@@ -849,8 +884,8 @@ function rSettings(){
 function openModal(html){document.getElementById('sheet').innerHTML=html;document.getElementById('modal').hidden=false}
 function closeModal(){document.getElementById('modal').hidden=true;if(inModal()){ui.pick=null;ui.sel={}}render()}
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id=='modal')closeModal()});
-function showCardsModal(p){ui.pick={target:p,max:GAMES[D.game].cards};ui.sel={};renderShowModal()}
-function renderShowModal(){const p=ui.pick.target;openModal(`<h3>${p} showed</h3>${padHTML(p,D.shown[p]||[],ui.pick.max,'')}<div class="row" style="margin-top:10px"><button class="big ghost" data-a="show-clear">Clear</button><button class="big primary" data-a="modal-done">Done</button></div>`)}
+function showCardsModal(p){ui.pick={target:p===D.heroPos?'@hero':p,max:GAMES[D.game].cards};ui.sel={};renderShowModal()}
+function renderShowModal(){const p=ui.pick.target;openModal(`<h3>${p=='@hero'?'Your cards':p+' showed'}</h3>${padHTML(p,pickArr(),ui.pick.max,'')}<div class="row" style="margin-top:10px"><button class="big ghost" data-a="show-clear">Clear</button><button class="big primary" data-a="modal-done">Done</button></div>`)}
 function stackModal(p){
   const h=D,v=p===h.heroPos?h.heroStack:stackOf(h,p);
   openModal(`<h3>Starting stack · ${p===h.heroPos?'You':p}</h3><p class="muted">Stack at the start of the hand, in ${h.cur||'$'}.</p><input id="stackin" inputmode="decimal" value="${v}"><div class="row" style="margin-top:10px"><button class="big ghost" data-a="modal-close">Cancel</button><button class="big primary" data-a="stack-ok" data-v="${p}">Save</button></div>`);
@@ -892,12 +927,13 @@ const A={
   game:v=>{D.game=v;D.hero=D.hero.slice(0,GAMES[v].cards);if(!isDbl(D))D.board2=[];persistDraft();render()},
   n:v=>{D.n=+v;if(!POS[D.n].includes(D.heroPos))D.heroPos=null;D.actions=[];persistDraft();render()},
   hpos:v=>{D.heroPos=v;D.actions=[];persistDraft();render()},
-  rank:v=>{ui.sel.r=v;if(ui.sel.s){const c=v+ui.sel.s;if(!allUsed(D).includes(c))return addCard(c);ui.sel.s=null}rerenderPad()},
+  rank:v=>{if(v=='x'&&ui.sel.s=='x')return addCard('xx');ui.sel.r=v;if(ui.sel.s){const c=v+ui.sel.s;if(!allUsed(D).includes(c))return addCard(c);ui.sel.s=null}rerenderPad()},
   suit:v=>{if(ui.sel.r){const c=ui.sel.r+v;if(!allUsed(D).includes(c))return addCard(c)}ui.sel.s=v;rerenderPad()},
   cardtap:v=>{if(!allUsed(D).includes(v))addCard(v)},
+  'skip-cards':()=>{const arr=pickArr();if(!arr)return;if(view=='action')snap();while(arr.length<ui.pick.max)arr.push('xx');ui.sel={};persistDraft();render()},
   cardmode:()=>{DB.settings.cardInput=DB.settings.cardInput=='grid'?'pad':'grid';ui.sel={};save();rerenderPad()},
   unpick:v=>{const arr=pickArr();const i=+v;if(arr&&i>=0&&i<arr.length){if(view=='action'&&!inModal())snap();arr.splice(i,1);ui.sel={};persistDraft();if(inModal())return renderShowModal();render()}},
-  start:()=>{if(!D.heroPos)return;view='action';ui.sizing=false;persistDraft();render();scrollTo(0,0)},
+  start:()=>{view='action';ui.sizing=false;persistDraft();render();scrollTo(0,0)},
   'back-setup':()=>{view='setup';persistDraft();render();scrollTo(0,0)},
   act:v=>{const S=sim(D);if(!S.actor)return;pushAct({p:S.actor,t:v});render()},
   seat:v=>{if(view!='action')return;const S=sim(D);if(phaseOf(D,S)!='act'||v===S.actor)return;const x=S.P[v];if(x.folded||x.allin){toast(v+' is '+(x.folded?'out':'all-in'));return}
@@ -923,7 +959,7 @@ const A={
   'back-action':()=>{view='action';if(D.ended==='early')D.ended=null;persistDraft();render()},
   win:v=>{const [k,p]=v.split(':');const W=k=='2'?(D.winners2||(D.winners2=[])):D.winners;const i=W.indexOf(p);i<0?W.push(p):W.splice(i,1);persistDraft();rFinish()},
   show:v=>showCardsModal(v),
-  'show-clear':()=>{D.shown[ui.pick.target]=[];ui.sel={};persistDraft();renderShowModal()},
+  'show-clear':()=>{pickArr().length=0;ui.sel={};persistDraft();renderShowModal()},
   'modal-done':()=>closeModal(),
   'modal-close':()=>{document.getElementById('modal').hidden=true;if(view=='list')render()},
   'stack-ok':v=>{const val=num(document.getElementById('stackin').value);document.getElementById('modal').hidden=true;if(val>0){snap();if(v===D.heroPos)D.heroStack=val;else D.stacks[v]=String(val);persistDraft();toast('Stack updated')}render()},
@@ -934,7 +970,7 @@ const A={
     const h=D;delete h.sample;delete h._u;delete h._sign;
     if(view=='quick'&&!h.actions.length)h.quick=true;else delete h.quick;
     const i=DB.hands.findIndex(x=>x.id==h.id);if(i>=0)DB.hands[i]=h;else DB.hands.push(h);
-    Object.assign(DB.settings,{game:h.game,sb:h.sb,bb:h.bb,straddle:h.straddle,ante:h.ante,n:h.n,heroStack:h.heroStack,venue:h.venue});
+    Object.assign(DB.settings,{game:h.game,sb:h.sb,bb:h.bb,straddle:h.straddle,ante:h.ante,n:h.n,heroStack:h.heroStack,venue:h.venue,rake:h.rake});if(h.rake){DB.settings.rakeByVenue=DB.settings.rakeByVenue||{};DB.settings.rakeByVenue[h.venue||'']={...h.rake}}
     DB.draft=null;D=null;save();ui.openId=h.id;view=h.quick?'list':'detail';toast(h.quick?'Saved · finish it later':'Hand saved');render();scrollTo(0,0)},
   open:v=>{ui.openId=v;ui.confirmDel=false;view='detail';render();scrollTo(0,0)},
   edit:()=>{const h=DB.hands.find(x=>x.id==ui.openId);D=clone(h);ui.editing=D.id;ui.qf='hero';view=h.quick?'quick':'finish';persistDraft();render();scrollTo(0,0)},
@@ -974,6 +1010,7 @@ document.addEventListener('click',e=>{
   e.preventDefault();f(el.dataset.v,el);
 });
 document.addEventListener('toggle',e=>{if(e.target.id=='stakesBox')ui.stakesOpen=e.target.open;if(e.target.id=='stacksBox')ui.stacksOpen=e.target.open},true);
+document.addEventListener('change',e=>{if(e.target.type=='checkbox'&&e.target.dataset.r){D.rake=D.rake||{pct:0,cap:0};D.rake.nfnd=e.target.checked;persistDraft()}});
 document.addEventListener('input',e=>{
   const t=e.target;if(!D)return;
   if(t.dataset.f){const k=t.dataset.f;
@@ -983,6 +1020,8 @@ document.addEventListener('input',e=>{
     persistDraft();
     if(view=='finish'&&k=='net'){const st=settle(D,sim(D));const b=app.querySelector('.netbox b');if(b){b.textContent=st.net==null?'–':money(D,st.net,true);b.className=st.net>0?'pos':st.net<0?'neg':''}}}
   if(t.dataset.st){D.stacks[t.dataset.st]=t.value;persistDraft()}
+  if(t.dataset.r){D.rake=D.rake||{pct:0,cap:0,nfnd:true};const k=t.dataset.r;D.rake[k]=k=='nfnd'?t.checked:num(t.value);persistDraft()}
+  if(t.dataset.f=='venue'){const m=DB.settings.rakeByVenue||{};const r=m[t.value.trim()];if(r){D.rake={...r};['pct','cap'].forEach(k=>{const el=document.querySelector(`[data-r=${k}]`);if(el)el.value=r[k]});const c=document.querySelector('[data-r=nfnd]');if(c)c.checked=r.nfnd!==false}}
 });
 
 if(DB.draft&&DB.draft.hand&&!DB.draft.hand.heroPos&&!DB.draft.hand.hero.length)DB.draft=null;
