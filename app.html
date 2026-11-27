@@ -789,7 +789,7 @@ function rFinish(){
     html+=brds+`<div class="sec"><div class="lbl">${dbl?'Who won each board?':'Who won the pot?'} <span>tap cards to add them · pick 2+ to split</span></div><div class="wlist">${live.map(x=>{
       const isH=x.pos===h.heroPos,cs=isH?h.hero:(h.shown[x.pos]||[]),n=GAMES[h.game].cards;
       const w1=(h.winners||[]).includes(x.pos),w2=(h.winners2||[]).includes(x.pos);
-      return `<div class="wrow ${w1||w2?'won':''}"><span class="wname">${pName(h,x.pos)}${isH?'':`<small>${x.pos}</small>`}</span>
+      return `<div class="wrow ${w1||w2?'won':''}"><span class="wname">${pName(h,x.pos)}</span>
         <button class="wcards ${n>2?'xs':'sm'}" data-a="show" data-v="${x.pos}" aria-label="Cards for ${x.pos}">${cards(cs.length?cs:Array(Math.min(n,4)).fill(null))}</button>
         ${dbl?`<button class="wbtn ${w1?'on':''}" data-a="win" data-v="1:${x.pos}">B1</button><button class="wbtn ${w2?'on':''}" data-a="win" data-v="2:${x.pos}">B2</button>`
           :`<button class="wbtn ${w1?'on':''}" data-a="win" data-v="1:${x.pos}">${w1?'Won':'Win?'}</button>`}</div>`}).join('')}</div></div>`;
