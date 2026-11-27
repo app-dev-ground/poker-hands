@@ -11,7 +11,7 @@
   --felt:#1E5A43; --felt-2:#16402F; --felt-ink:#E9F2EC; --rail:#3A2A1E;
   --accent:#D2432A; --accent-ink:#FFFFFF; --brass:#C99A3A;
   --good:#1D8A4A; --bad:#C8312B;
-  --s:#232A27; --h:#C8312B; --d:#2361C4; --c:#1D8A4A;
+  --s:#232A27; --h:#C8312B; --d:#C8312B; --c:#232A27;
   --shadow:0 1px 2px rgba(20,32,27,.08),0 4px 14px rgba(20,32,27,.06);
   --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
   --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -22,7 +22,7 @@
   --felt:#18503B; --felt-2:#0F3123; --felt-ink:#E9F2EC; --rail:#2A1F17;
   --accent:#F0634A; --accent-ink:#1A0D09; --brass:#D9AE52;
   --good:#4CC77F; --bad:#FF6B5E;
-  --s:#4A5651; --h:#D8443A; --d:#3B78DB; --c:#24985A;
+  --s:#4A5651; --h:#D8443A; --d:#D8443A; --c:#4A5651;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.25);
   color-scheme:dark}}
 :root[data-theme="dark"]{
@@ -30,7 +30,7 @@
   --felt:#18503B; --felt-2:#0F3123; --felt-ink:#E9F2EC; --rail:#2A1F17;
   --accent:#F0634A; --accent-ink:#1A0D09; --brass:#D9AE52;
   --good:#4CC77F; --bad:#FF6B5E;
-  --s:#4A5651; --h:#D8443A; --d:#3B78DB; --c:#24985A;
+  --s:#4A5651; --h:#D8443A; --d:#D8443A; --c:#4A5651;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.25);
   color-scheme:dark}
 *{box-sizing:border-box}
@@ -273,6 +273,12 @@ html.discreet body::after{content:"";position:fixed;inset:0;background:#000;opac
 .wbtn.on{background:var(--good);border-color:var(--good);color:#fff}
 .fields label.chk{flex-direction:row;align-items:center;gap:8px;grid-column:1/-1;font-size:14px;color:var(--ink)}
 .fields label.chk input{width:20px;height:20px}
+.mades{display:flex;flex-direction:column;gap:1px;margin-top:3px}
+.made{display:block;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
+.made b{color:var(--ink)}
+.nuts{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.06em;padding:1px 5px;border-radius:5px;background:var(--brass);color:#1d1406;vertical-align:1px}
+.wrow .wname{flex:0 1 auto;min-width:64px}
+.wrow.many{flex-wrap:wrap}.wrow.many .wname{flex:1 1 auto}.wrow.many .wcards{order:3;flex:1 1 100%}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:380px){.seat{width:50px}.seat .p{font-size:12.5px}.rk{font-size:19px}}
 </style>
@@ -419,6 +425,59 @@ function settle(h,S){
   }
   if(h.net!==''&&h.net!=null&&isFinite(num(h.net))&&String(h.net).trim()!=='')net=num(h.net);
   return {u,total,rake,W,Ws,net:net==null?null:r2(net),heroInv:r2(hi)};
+}
+
+
+/* ============ hand evaluator ============ */
+const RV={2:2,3:3,4:4,5:5,6:6,7:7,8:8,9:9,T:10,J:11,Q:12,K:13,A:14};
+const RN={2:['2','2s'],3:['3','3s'],4:['4','4s'],5:['5','5s'],6:['6','6s'],7:['7','7s'],8:['8','8s'],9:['9','9s'],10:['10','10s'],11:['Jack','Jacks'],12:['Queen','Queens'],13:['King','Kings'],14:['Ace','Aces']};
+function combos(a,k){const out=[];const rec=(i,cur)=>{if(cur.length==k){out.push(cur.slice());return}for(let j=i;j<=a.length-(k-cur.length);j++){cur.push(a[j]);rec(j+1,cur);cur.pop()}};rec(0,[]);return out}
+function eval5(cs){
+  const rs=cs.map(c=>c.r).sort((a,b)=>b-a),flush=cs.every(c=>c.s==cs[0].s),cnt={};
+  rs.forEach(r=>cnt[r]=(cnt[r]||0)+1);
+  const g=Object.keys(cnt).map(Number).sort((a,b)=>cnt[b]-cnt[a]||b-a);
+  let sh=0;if(g.length==5){if(rs[0]-rs[4]==4)sh=rs[0];else if(rs[0]==14&&rs[1]==5)sh=5}
+  if(sh&&flush)return[8,sh];
+  if(cnt[g[0]]==4)return[7,g[0],g[1]];
+  if(cnt[g[0]]==3&&cnt[g[1]]==2)return[6,g[0],g[1]];
+  if(flush)return[5,...rs];
+  if(sh)return[4,sh];
+  if(cnt[g[0]]==3)return[3,...g];
+  if(cnt[g[0]]==2&&cnt[g[1]]==2)return[2,...g];
+  if(cnt[g[0]]==2)return[1,...g];
+  return[0,...rs];
+}
+const packV=a=>{let v=0;for(let i=0;i<6;i++)v=v*15+(a[i]||0);return v};
+const parseC=c=>({r:RV[c[0]],s:c[1]});
+function bestHand(hole,board,omaha){
+  const H=hole.filter(full).map(parseC),B=board.filter(full).map(parseC);
+  let sets=[];
+  if(omaha){if(H.length<2||B.length<3)return null;for(const h2 of combos(H,2))for(const b3 of combos(B,3))sets.push(h2.concat(b3))}
+  else{const all=H.concat(B);if(H.length<1||all.length<5)return null;sets=combos(all,5)}
+  let best=null,bv=-1;for(const c of sets){const e=eval5(c),v=packV(e);if(v>bv){bv=v;best=e}}
+  return {e:best,v:bv};
+}
+function handName(e){
+  const [k,a,b]=e,n=x=>RN[x][0],p=x=>RN[x][1];
+  return k==8?(a==14?'Royal flush':`Straight flush, ${n(a)} high`):k==7?`Quads, ${p(a)}`:k==6?`${p(a)} full of ${p(b)}`:k==5?`Flush, ${n(a)} high`:k==4?`Straight, ${n(a)} high`:k==3?`Trips, ${p(a)}`:k==2?`Two pair, ${p(a)} and ${p(b)}`:k==1?`Pair of ${p(a)}`:`${n(a)} high`;
+}
+const _nutsCache={};
+function nutsValue(board,omaha){
+  const B=board.filter(full);if(B.length<3)return null;
+  const key=B.join('')+(omaha?'o':'h');if(_nutsCache[key]!=null)return _nutsCache[key];
+  const deck=[];for(const r of RANKS)for(const x of SUITS){const c=r+x;if(!B.includes(c))deck.push(c)}
+  let best=-1;for(let i=0;i<deck.length;i++)for(let j=i+1;j<deck.length;j++){const b=bestHand([deck[i],deck[j]],B,omaha);if(b&&b.v>best)best=b.v}
+  return _nutsCache[key]=best;
+}
+/* made hand for a player on one board: {name,nuts} or null */
+function madeHand(h,hole,board){
+  const om=(GAMES[h.game]||{}).cards>2,b=bestHand(hole,board,om);if(!b)return null;
+  const nv=nutsValue(board,om);return {name:handName(b.e),nuts:nv!=null&&b.v>=nv,v:b.v};
+}
+function madeHTML(h,hole){
+  const boards=isDbl(h)?[h.board,b2(h)]:[h.board];
+  const parts=boards.map((bd,i)=>{const m=madeHand(h,hole,bd);if(!m)return '';return `<span class="made">${boards.length>1?`<b>B${i+1}</b> `:''}${m.name}${m.nuts?' <span class="nuts">NUTS</span>':''}</span>`}).filter(Boolean);
+  return parts.length?`<span class="mades">${parts.join('')}</span>`:'';
 }
 
 /* ============ text: labels, hand history, solver spot ============ */
@@ -627,7 +686,7 @@ function padHTML(target,arr,max,title){
     s+=`<div class="row" style="margin-top:6px"><button class="mini wide" data-a="unpick" data-v="${arr.length-1}" ${arr.length?'':'disabled'}>⌫ Remove last card</button>${arr.length<max?`<button class="mini wide" data-a="skip-cards">Skip · leave unknown</button>`:''}</div></div>`;
     return s;
   }
-  s+=`<div class="ranks">${RANKS.map(r=>`<button class="rk ${sel.r==r?'on':''}" data-a="rank" data-v="${r}" ${SUITS.every(x=>used.has(r+x)||arr.includes(r+x))&&false?'disabled':''}>${r=='T'?'10':r}</button>`).join('')}<button class="rk unk ${sel.r=='x'?'on':''}" data-a="rank" data-v="x" aria-label="Unknown rank">?</button><button class="rk" data-a="unpick" data-v="${arr.length-1}" ${arr.length?'':'disabled'} aria-label="Delete last card">⌫</button></div>`;
+  s+=`<div class="ranks">${RANKS.map(r=>`<button class="rk ${sel.r==r?'on':''}" data-a="rank" data-v="${r}" ${sel.s&&sel.s!='x'&&(used.has(r+sel.s)||arr.includes(r+sel.s))?'disabled':''}>${r=='T'?'10':r}</button>`).join('')}<button class="rk unk ${sel.r=='x'?'on':''}" data-a="rank" data-v="x" aria-label="Unknown rank">?</button><button class="rk" data-a="unpick" data-v="${arr.length-1}" ${arr.length?'':'disabled'} aria-label="Delete last card">⌫</button></div>`;
   s+=`<div class="suits">${SUITS.map(x=>`<button class="st ${x} ${sel.s==x?'on':''}" data-a="suit" data-v="${x}" ${sel.r&&sel.r!='x'&&(used.has(sel.r+x)||arr.includes(sel.r+x))?'disabled':''} aria-label="${({s:'spades',h:'hearts',d:'diamonds',c:'clubs'})[x]}">${SYM[x]}</button>`).join('')}<button class="st u ${sel.s=='x'?'on':''}" data-a="suit" data-v="x" aria-label="Unknown suit">?</button></div>`;
   s+=`<p class="pad-tip">Don't know it all? Tap a rank then <b>?</b> for rank only, <b>?</b> then a suit for suit only.${arr.length<max?` <button class="mini" data-a="skip-cards">Skip · leave unknown</button>`:''}</p></div>`;
   return s;
@@ -789,8 +848,8 @@ function rFinish(){
     html+=brds+`<div class="sec"><div class="lbl">${dbl?'Who won each board?':'Who won the pot?'} <span>tap cards to add them · pick 2+ to split</span></div><div class="wlist">${live.map(x=>{
       const isH=x.pos===h.heroPos,cs=isH?h.hero:(h.shown[x.pos]||[]),n=GAMES[h.game].cards;
       const w1=(h.winners||[]).includes(x.pos),w2=(h.winners2||[]).includes(x.pos);
-      return `<div class="wrow ${w1||w2?'won':''}"><span class="wname">${pName(h,x.pos)}</span>
-        <button class="wcards ${n>2?'xs':'sm'}" data-a="show" data-v="${x.pos}" aria-label="Cards for ${x.pos}">${cards(cs.length?cs:Array(Math.min(n,4)).fill(null))}</button>
+      return `<div class="wrow ${w1||w2?'won':''} ${n>2?'many':''}"><span class="wname">${pName(h,x.pos)}${madeHTML(h,cs)}</span>
+        <button class="wcards ${n>2?'xs':'sm'}" data-a="show" data-v="${x.pos}" aria-label="Cards for ${x.pos}">${cards(Array.from({length:n},(_,i)=>cs[i]||null))}</button>
         ${dbl?`<button class="wbtn ${w1?'on':''}" data-a="win" data-v="1:${x.pos}">B1</button><button class="wbtn ${w2?'on':''}" data-a="win" data-v="2:${x.pos}">B2</button>`
           :`<button class="wbtn ${w1?'on':''}" data-a="win" data-v="1:${x.pos}">${w1?'Won':'Win?'}</button>`}</div>`}).join('')}</div></div>`;
   }else html+=brds;
@@ -814,7 +873,8 @@ function rDetail(){
   if(h.tags.length||h.sample)html+=`<div class="sec"><div class="tags" style="display:flex;gap:4px;flex-wrap:wrap">${h.sample?'<span class="tag ex">Example</span>':''}${h.tags.map(t=>`<span class="tag ${HOT.has(t)?'hot':''}">${esc(t)}</span>`).join('')}</div></div>`;
   if(h.actions.length)html+=`<div class="sec">${logHTML(h,S)}</div><button class="list-btn" data-a="replay" style="margin-top:4px"><span>Replay hand<small>Step through it on the table</small></span>${I.play}</button>`;
   const sh=Object.entries(h.shown||{}).filter(([p,c])=>c.length);
-  if(sh.length)html+=`<div class="sec"><div class="lbl">Showdown</div>${sh.map(([p,c])=>`<div style="display:flex;gap:10px;align-items:center;margin-bottom:6px"><b style="width:60px">${p}</b>${cards(c,'sm')}</div>`).join('')}</div>`;
+  const shRows=[...(h.hero.length&&h.board.length>=3?[[h.heroPos,h.hero]]:[]),...sh];
+  if(shRows.length&&(sh.length||madeHTML(h,h.hero)))html+=`<div class="sec"><div class="lbl">${sh.length?'Showdown':'Your hand'}</div><div class="wlist">${shRows.map(([p,c])=>`<div class="wrow"><span class="wname">${pName(h,p)||'?'}${madeHTML(h,c)}</span><span class="wcards ${c.length>2?'xs':'sm'}">${p===h.heroPos?heroCards(h):cards(Array.from({length:Math.max(c.length,GAMES[h.game].cards)},(_,i)=>c[i]||null))}</span></div>`).join('')}</div></div>`;
   if(h.notes)html+=`<div class="sec"><div class="lbl">Notes</div><div class="notes">${esc(h.notes)}</div></div>`;
   html+=`<div class="sec"><div class="lbl">Export <span>paste into GTO Wizard, a tracker, or your notes</span></div><div class="btn-line">
     <button class="list-btn" data-a="copy-hh"><span>Copy hand history<small>PokerStars text format, for GTO Wizard / trackers</small></span>⧉</button>
