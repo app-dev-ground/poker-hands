@@ -1,0 +1,16 @@
+{
+  "name": "Poker Hand Keeper",
+  "short_name": "Hand Keeper",
+  "description": "Log live poker hands fast and export them for solver review.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#16402F",
+  "theme_color": "#16402F",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
