@@ -487,6 +487,15 @@ function madeHand(h,hole,board){
   const om=(GAMES[h.game]||{}).cards>2,b=bestHand(hole,board,om);if(!b)return null;
   const nv=nutsValue(board,om);return {name:handName(b.e),nuts:nv!=null&&b.v>=nv,v:b.v};
 }
+/* winners from the cards, when every live hand and the board are fully known */
+function autoWinners(h,S){
+  const live=alive(S),n=GAMES[h.game].cards,om=n>2;
+  const holes=live.map(x=>[x.pos,x.pos===h.heroPos?h.hero:(h.shown[x.pos]||[])]);
+  if(holes.some(([p,c])=>c.length<n||!c.every(full)))return null;
+  const boards=isDbl(h)?[h.board,b2(h)]:[h.board];
+  if(boards.some(b=>b.length<5||!b.every(full)))return null;
+  return boards.map(b=>{let best=-1,W=[];for(const [p,c] of holes){const v=bestHand(c,b,om).v;if(v>best){best=v;W=[p]}else if(v==best)W.push(p)}return W});
+}
 function madeHTML(h,hole){
   const boards=isDbl(h)?[h.board,b2(h)]:[h.board];
   const parts=boards.map((bd,i)=>{const m=madeHand(h,hole,bd);if(!m)return '';return `<span class="made">${boards.length>1?`<b>B${i+1}</b> `:''}${m.name}${m.nuts?' <span class="nuts">NUTS</span>':''}</span>`}).filter(Boolean);
@@ -857,9 +866,12 @@ function rFinish(){
   const live=alive(S),sd=S.done!=='won';
   let html=header('Wrap up',`${h.heroPos||'?'} · pot ${money(h,st.total)}${st.rake?' · rake '+money(h,st.rake):''}`,`<button class="icon-btn" data-a="back-action" aria-label="Back to actions">${I.back}</button>`);
   const brds=h.board.length?`<div class="sec wu-board">${cards(h.board,'sm')}${isDbl(h)&&b2(h).length?cards(b2(h),'sm'):''}</div>`:'';
+  const auto=sd?autoWinners(h,S):null;
+  if(auto&&!h.wManual){h.winners=auto[0];if(isDbl(h))h.winners2=auto[1];persistDraft()}
+  const st2=settle(h,S);if(auto&&!h.wManual){st.net=st2.net;st.Ws=st2.Ws}
   if(sd){
     const dbl=isDbl(h);
-    html+=brds+`<div class="sec"><div class="lbl">${dbl?'Who won each board?':'Who won the pot?'} <span>tap cards to add them · pick 2+ to split</span></div><div class="wlist">${live.map(x=>{
+    html+=brds+`<div class="sec"><div class="lbl">${dbl?'Who won each board?':'Who won the pot?'} <span>${auto?(h.wManual?`<button class="mini" data-a="autowin">Use cards to pick</button>`:'picked from the cards'+(auto.some(w=>w.length>1)?' · chop':'')):'tap cards to add them · pick 2+ to split'}</span></div><div class="wlist">${live.map(x=>{
       const isH=x.pos===h.heroPos,cs=isH?h.hero:(h.shown[x.pos]||[]),n=GAMES[h.game].cards;
       const w1=(h.winners||[]).includes(x.pos),w2=(h.winners2||[]).includes(x.pos);
       return `<div class="wrow ${w1||w2?'won':''} ${n>2?'many':''}"><span class="wname">${pName(h,x.pos)}${madeHTML(h,cs)}</span>
@@ -1031,8 +1043,9 @@ const A={
   'end-early':()=>{snap();D.ended='early';persistDraft();render()},
   'to-finish':()=>{view='finish';persistDraft();render();scrollTo(0,0)},
   'back-action':()=>{view='action';if(D.ended==='early')D.ended=null;persistDraft();render()},
-  win:v=>{const [k,p]=v.split(':');const W=k=='2'?(D.winners2||(D.winners2=[])):D.winners;const i=W.indexOf(p);i<0?W.push(p):W.splice(i,1);persistDraft();rFinish()},
+  win:v=>{D.wManual=true;const [k,p]=v.split(':');const W=k=='2'?(D.winners2||(D.winners2=[])):D.winners;const i=W.indexOf(p);i<0?W.push(p):W.splice(i,1);persistDraft();rFinish()},
   show:v=>showCardsModal(v),
+  autowin:()=>{D.wManual=false;persistDraft();rFinish()},
   'show-clear':()=>{pickArr().length=0;ui.sel={};persistDraft();renderShowModal()},
   'modal-done':()=>closeModal(),
   'modal-close':()=>{document.getElementById('modal').hidden=true;if(view=='list')render()},
