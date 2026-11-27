@@ -1,4 +1,4 @@
-// Offline support: serve the app from cache, refresh it in the background.
+// Offline support: serve the app from cache, refresh it in the background. (v1)
 const CACHE='phk-v1';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-180.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
