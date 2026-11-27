@@ -293,6 +293,19 @@ html.discreet body::after{content:"";position:fixed;inset:0;background:#000;opac
 .nuts{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.06em;padding:1px 5px;border-radius:5px;background:var(--brass);color:#1d1406;vertical-align:1px}
 .wrow .wname{flex:0 1 auto;min-width:64px}
 .wrow.many{flex-wrap:wrap}.wrow.many .wname{flex:1 1 auto}.wrow.many .wcards{order:3;flex:1 1 100%}
+.wrapchips{flex-wrap:wrap;overflow:visible}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-width:0}
+.tile span{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.tile b{display:block;font-family:var(--f-display);font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plc{width:100%;height:auto;display:block;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.sessbar{width:100%;text-align:left;font:inherit;color:var(--felt-ink)}
+.btn-b{position:absolute;height:16px;padding:0 4px;border-radius:8px;font-size:9px;font-weight:800;display:grid;place-items:center;top:-7px;left:-7px;border:1.5px solid var(--surface);color:#fff}
+.sbm{background:#3E6FB0}.bbm{background:#7A4FB0}
+.nh{display:block;font-size:12px;font-weight:600;opacity:.85}
+.big small.nh{margin-left:6px}
+.fields select{width:100%}
+@media (max-width:380px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:380px){.seat{width:50px}.seat .p{font-size:12.5px}.rk{font-size:19px}}
 </style>
@@ -320,8 +333,8 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 function newHand(){
   const s=DB.settings;
-  const rk=(s.rakeByVenue&&s.rakeByVenue[s.venue||''])||s.rake||{pct:0,cap:0,nfnd:true};
-  return {rake:{...rk},id:uid(),ts:Date.now(),game:s.game,sb:s.sb,bb:s.bb,straddle:s.straddle,ante:s.ante,cur:s.cur,n:s.n,heroPos:null,heroStack:s.heroStack,stacks:{},hero:[],actions:[],board:[],board2:[],shown:{},winners:[],winners2:[],net:'',tags:[],notes:'',venue:s.venue||'',ended:null};
+  const rk=(s.rakeByVenue&&s.rakeByVenue[(DB.active&&DB.active.venue)||s.venue||''])||s.rake||{pct:0,cap:0,nfnd:true};
+  return {rake:{...rk},id:uid(),ts:Date.now(),game:s.game,sb:s.sb,bb:s.bb,straddle:s.straddle,ante:s.ante,cur:s.cur,n:s.n,heroPos:null,heroStack:s.heroStack,stacks:{},hero:[],actions:[],board:[],board2:[],shown:{},winners:[],winners2:[],net:'',tags:[],notes:'',venue:(DB.active&&DB.active.venue)||s.venue||'',ended:null};
 }
 function samples(){
   const t=Date.now();
@@ -597,6 +610,7 @@ const I={
   eyeOff:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0112 5c6.4 0 10 7 10 7a17.7 17.7 0 01-3.2 4.2M6.6 6.6C3.9 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 005.4-1.6"/><path d="M9.9 9.9a3 3 0 004.2 4.2"/></svg>',
   bolt:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>',
   filter:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 5h18M6 12h12M10 19h4"/></svg>',
+  chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg>',
   play:'<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>'
 };
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,1800)}
@@ -625,7 +639,7 @@ function canUndo(){return !!(D&&((D._u&&D._u.length)||D.actions.length||D.board.
 /* ============ render ============ */
 function render(){
   applyDiscreet();
-  ({list:rList,setup:rSetup,action:rAction,finish:rFinish,detail:rDetail,settings:rSettings,quick:rQuick,replay:rReplay}[view]||rList)();
+  ({pl:rPL,list:rList,setup:rSetup,action:rAction,finish:rFinish,detail:rDetail,settings:rSettings,quick:rQuick,replay:rReplay}[view]||rList)();
   wake(ENTRY.has(view));
 }
 function header(title,sub,left,right){return `<header class="top">${left||''}<h1>${title}${sub?`<small>${sub}</small>`:''}</h1>${right||''}</header>`}
@@ -657,10 +671,11 @@ function rList(){
   const shown=filtered();
   let net=0,cnt=0;shown.forEach(h=>{const v=settle(h,sim(h)).net;if(v!=null){net+=v;cnt++}});
   const cur=(shown[0]||DB.settings).cur||'$';
-  let html=header('Hand Keeper','Live hands to review later','',`${eyeBtn()}<button class="icon-btn" data-a="go" data-v="settings" aria-label="Settings and export">${I.gear}</button>`);
+  let html=header('Hand Keeper','Live hands to review later','',`<button class="icon-btn" data-a="pl" aria-label="Profit and loss">${I.chart}</button>${eyeBtn()}<button class="icon-btn" data-a="go" data-v="settings" aria-label="Settings and export">${I.gear}</button>`);
+  if(DB.active)html+=`<button class="banner sessbar" data-a="pl"><div><b>Session · ${esc(DB.active.venue||'live')} · ${fmtDur(Date.now()-DB.active.start)}</b>In for ${money({cur:DB.settings.cur},num(DB.active.buyin))} · tap to rebuy or cash out</div></button>`;
   if(DB.draft&&DB.draft.hand)html+=`<div class="banner"><div><b>Unfinished hand</b>${esc(DB.draft.hand.heroPos||'')} ${DB.draft.hand.hero.map(cardTxt).join(' ')} · ${DB.draft.hand.actions.length} actions logged</div><button data-a="resume">Resume</button></div>`;
   const nf=activeFilters();
-  html+=`<div class="stats"><span><b>${shown.length}</b> hands</span>${cnt?`<span><b class="${net>=0?'pos':'neg'}">${money({cur},net,true)}</b> net</span>`:''}<button class="txt-btn fbtn ${nf?'on':''}" data-a="filters">${I.filter} Filter${nf?' · '+nf:''}</button></div>`;
+  html+=`<div class="stats"><span><b>${shown.length}</b> hands</span>${cnt?`<span><b class="${net>=0?'pos':'neg'}">${money({cur},net,true)}</b> in these hands</span>`:''}<button class="txt-btn fbtn ${nf?'on':''}" data-a="filters">${I.filter} Filter${nf?' · '+nf:''}</button></div>`;
   html+=`<div class="chips" role="tablist">${tagSet.map(t=>`<button class="chip ${t==ui.f.tag?'on':''}" data-a="filter" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
   if(!shown.length)html+=all.length?`<div class="empty"><p>No hands match these filters.</p><button class="txt-btn" data-a="clear-f">Clear filters</button></div>`:`<div class="empty"><p><b>No hands yet.</b></p><p>Tap <b>New hand</b> after a spot you want to study, or <b>Quick</b> to jot it down in 10 seconds and finish later.</p></div>`;
   // group by session: same day + venue
@@ -711,7 +726,7 @@ const inModal=()=>ui.pick&&!['hero','board','board2'].includes(ui.pick.target);
 
 /* ---- setup ---- */
 function tableTop(h){
-  let html=`<div class="sec"><div class="lbl">Game</div><div class="seg">${Object.keys(GAMES).filter(g=>!GAMES[g].hidden||h.game==g).map(g=>`<button class="${h.game==g?'on':''}" data-a="game" data-v="${g}">${gShort(g)}</button>`).join('')}</div></div>`;
+  let html=venueRow(h)+`<div class="sec"><div class="lbl">Game</div><div class="seg">${Object.keys(GAMES).filter(g=>!GAMES[g].hidden||h.game==g).map(g=>`<button class="${h.game==g?'on':''}" data-a="game" data-v="${g}">${gShort(g)}</button>`).join('')}</div></div>`;
   html+=`<div class="sec"><div class="lbl">Players at the table</div><div class="grid-btns g9">${[2,3,4,5,6,7,8,9,10].map(n=>`<button class="gb ${h.n==n?'on':''}" data-a="n" data-v="${n}">${n}</button>`).join('')}</div></div>`;
   const P=POS[h.n];
   html+=`<div class="sec"><div class="lbl">Your position</div><div class="grid-btns" style="grid-template-columns:repeat(${P.length<=5?P.length:Math.ceil(P.length/2)},1fr)">${P.map(p=>`<button class="gb sm ${h.heroPos==p?'on':''}" data-a="hpos" data-v="${p}">${p}</button>`).join('')}</div></div>`;
@@ -725,7 +740,6 @@ function stakesBox(h){
       <label>Straddle (0 = none)<input id="f-str" data-f="straddle" inputmode="decimal" value="${h.straddle||0}"></label>
       <label>BB ante (0 = none)<input id="f-ante" data-f="ante" inputmode="decimal" value="${h.ante||0}"></label>
       <label>Your stack<input id="f-hs" data-f="heroStack" inputmode="decimal" value="${h.heroStack}"></label>
-      <label>Session / venue<input id="f-venue" data-f="venue" value="${esc(h.venue)}" placeholder="e.g. Aria 1/3"></label>
       <label>Rake %<input id="f-rpct" data-r="pct" inputmode="decimal" value="${(h.rake||{}).pct||0}"></label>
       <label>Rake cap (${h.cur||'$'}, 0 = none)<input id="f-rcap" data-r="cap" inputmode="decimal" value="${(h.rake||{}).cap||0}"></label>
       <label class="chk"><input type="checkbox" id="f-rnf" data-r="nfnd" ${(h.rake||{}).nfnd!==false?'checked':''}> No flop, no drop</label>
@@ -774,7 +788,7 @@ function tableHTML(h,S,live,compact,hold){
   rot.forEach((p,i)=>{
     const [x,y]=seatXY(i,h.n),pl=S.P[p],rem=S.rem(pl);
     const cls=['seat',p===h.heroPos?'hero':'',pl.folded?'folded':'',live&&S.actor===p?'actor':'',pl.allin?'allin':''].join(' ');
-    s+=`<button class="${cls}" style="left:${x}%;top:${y}%" data-a="seat" data-v="${p}" ${hold?'data-hold="1"':''} aria-label="${p}">${p=='BTN'?'<span class="btn-d">D</span>':''}<span class="p">${p===h.heroPos?'YOU':p}</span><span class="k">${pl.allin?'ALL-IN':money(h,rem)}</span></button>`;
+    s+=`<button class="${cls}" style="left:${x}%;top:${y}%" data-a="seat" data-v="${p}" ${hold?'data-hold="1"':''} aria-label="${p}">${p=='BTN'?'<span class="btn-d">D</span>':''}${(h.n==2?p=='BTN':p=='SB')?'<span class="btn-b sbm">SB</span>':''}${p=='BB'?'<span class="btn-b bbm">BB</span>':''}<span class="p">${p===h.heroPos?'YOU':p}</span><span class="k">${pl.allin?'ALL-IN':money(h,rem)}</span></button>`;
     if(pl.sInv>0&&S.street<4){const bx=50+(x-50)*.55,by=50+(y-50)*.5;s+=`<span class="bet" style="left:${bx}%;top:${by}%">${money(h,pl.sInv)}</span>`}
   });
   s+=`<div class="center"><span class="pot">Pot <b>${money(h,pot(S))}</b></span><span class="xs">${h.board.length?cards(h.board):''}</span>${isDbl(h)&&b2(h).length?`<span class="xs">${cards(b2(h))}</span>`:''}</div></div>`;
@@ -871,7 +885,7 @@ function rFinish(){
   html+=tagsHTML(h);
   html+=`<div class="sec"><div class="lbl">Notes</div><textarea id="f-notes" data-f="notes" placeholder="What made it hard? Reads on villain, timing, table image…">${esc(h.notes)}</textarea></div>`;
   app.innerHTML=html;
-  setDock(`<button class="big primary" data-a="save">Save hand</button>`);
+  setDock(`<div class="row"><button class="big ghost" data-a="save">Save</button><button class="big primary" data-a="save" data-v="next">Save & next hand →</button></div>`);
 }
 
 /* ---- detail ---- */
@@ -898,7 +912,7 @@ function rDetail(){
   </div></div>`;
   if(h.actions.length)html+=`<div class="sec"><div class="lbl">Hand history preview</div><div class="hh">${esc(toHH(h))}</div></div>`;
   app.innerHTML=html;
-  setDock(null);
+  setDock(h.sample?null:`<div class="row"><button class="big ghost" data-a="go" data-v="list">All hands</button><button class="big primary" data-a="nexthand" data-v="${h.id}">Next hand →${h.heroPos?`<small class="nh">${h.heroPos} → ${shiftPos(h.n,h.heroPos)}</small>`:''}</button></div>`);
 }
 
 /* ---- replay ---- */
@@ -1040,12 +1054,12 @@ const A={
   tag:v=>{const i=D.tags.indexOf(v);i<0?D.tags.push(v):D.tags.splice(i,1);persistDraft();render()},
   newtag:()=>openModal(`<h3>New tag</h3><input id="newtag" placeholder="e.g. Overbet spot" maxlength="24"><div class="row" style="margin-top:10px"><button class="big ghost" data-a="modal-close">Cancel</button><button class="big primary" data-a="addtag">Add</button></div>`),
   addtag:()=>{const v=document.getElementById('newtag').value.trim();document.getElementById('modal').hidden=true;if(v&&!D.tags.includes(v))D.tags.push(v);persistDraft();render()},
-  save:()=>{
-    const h=D;delete h.sample;delete h._u;delete h._sign;
+  save:v=>{
+    const h=D,goNext=v=='next';delete h.sample;delete h._u;delete h._sign;
     if(view=='quick'&&!h.actions.length)h.quick=true;else delete h.quick;
     const i=DB.hands.findIndex(x=>x.id==h.id);if(i>=0)DB.hands[i]=h;else DB.hands.push(h);
     Object.assign(DB.settings,{game:h.game,sb:h.sb,bb:h.bb,straddle:h.straddle,ante:h.ante,n:h.n,heroStack:h.heroStack,venue:h.venue,rake:h.rake});if(h.rake){DB.settings.rakeByVenue=DB.settings.rakeByVenue||{};DB.settings.rakeByVenue[h.venue||'']={...h.rake}}
-    DB.draft=null;D=null;save();ui.openId=h.id;view=h.quick?'list':'detail';toast(h.quick?'Saved · finish it later':'Hand saved');render();scrollTo(0,0)},
+    DB.draft=null;D=null;save();ui.openId=h.id;if(goNext)return A.nexthand(h.id);view=h.quick?'list':'detail';toast(h.quick?'Saved · finish it later':'Hand saved');render();scrollTo(0,0)},
   open:v=>{ui.openId=v;ui.confirmDel=false;view='detail';render();scrollTo(0,0)},
   edit:()=>{const h=DB.hands.find(x=>x.id==ui.openId);D=clone(h);ui.editing=D.id;ui.qf='hero';view=h.quick?'quick':'finish';persistDraft();render();scrollTo(0,0)},
   complete:()=>{D=clone(DB.hands.find(x=>x.id==ui.openId));ui.editing=D.id;D.actions=[];view='setup';persistDraft();render();scrollTo(0,0)},
@@ -1056,9 +1070,9 @@ const A={
   'copy-hh':()=>copy(toHH(DB.hands.find(x=>x.id==ui.openId)),'Hand history copied'),
   'copy-spot':()=>copy(toSpot(DB.hands.find(x=>x.id==ui.openId)),'Solver spot copied'),
   'copy-all':v=>{const hs=DB.hands.filter(h=>!h.sample&&h.actions.length&&(v=='all'||h.tags.includes('Solver'))).sort((a,b)=>a.ts-b.ts);if(!hs.length)return toast('No hands to export yet');copy(hs.map(toHH).join('\n\n\n'),hs.length+' hands copied')},
-  backup:()=>copy(JSON.stringify({app:'poker-hand-keeper',v:1,hands:DB.hands.filter(h=>!h.sample)}),'Backup copied'),
+  backup:()=>copy(JSON.stringify({app:'poker-hand-keeper',v:2,hands:DB.hands.filter(h=>!h.sample),sessions:DB.sessions}),'Backup copied'),
   restore:()=>openModal(`<h3>Restore backup</h3><p class="muted">Paste a backup you copied earlier. Hands you already have are kept.</p><textarea id="restorebox" style="min-height:160px;font-family:var(--f-mono);font-size:12px"></textarea><div class="row" style="margin-top:10px"><button class="big ghost" data-a="modal-close">Cancel</button><button class="big primary" data-a="do-restore">Restore</button></div>`),
-  'do-restore':()=>{try{const o=JSON.parse(document.getElementById('restorebox').value);const hs=o.hands||o;let n=0;hs.forEach(h=>{if(h&&h.id&&POS[h.n]&&!DB.hands.some(x=>x.id==h.id)){DB.hands.push(h);n++}});save();document.getElementById('modal').hidden=true;toast(`Restored ${n} hand${n==1?'':'s'}`);render()}catch(e){toast('That doesn’t look like a backup')}},
+  'do-restore':()=>{try{const o=JSON.parse(document.getElementById('restorebox').value);const hs=o.hands||o;let n=0;hs.forEach(h=>{if(h&&h.id&&POS[h.n]&&!DB.hands.some(x=>x.id==h.id)){DB.hands.push(h);n++}});(o.sessions||[]).forEach(x=>{if(x&&x.id&&!DB.sessions.some(y=>y.id==x.id))DB.sessions.push(x)});save();document.getElementById('modal').hidden=true;toast(`Restored ${n} hand${n==1?'':'s'}`);render()}catch(e){toast('That doesn’t look like a backup')}},
   'clear-ex':()=>{DB.hands=DB.hands.filter(h=>!h.sample);save();toast('Examples removed');render()},
   curr:v=>{DB.settings.cur=v;if(D)D.cur=v;save();render()},
   unit:()=>{DB.settings.unit=inBB()?'cur':'bb';ui.amt='';save();render();toast(inBB()?'Showing big blinds':'Showing chips')},
@@ -1068,6 +1082,116 @@ const A={
   discreet:()=>{DB.settings.discreet=!DB.settings.discreet;save();render();toast(DB.settings.discreet?'Discreet mode on · tap cards to peek':'Discreet mode off')},
   peek:(v,el)=>{if(!DB.settings.discreet)return false;el.classList.add('peek');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('peek'),2500)},
 };
+/* ============ venues ============ */
+function venues(){const seen=new Map();[...DB.hands,...(DB.sessions||[])].slice().sort((a,b)=>(b.ts||0)-(a.ts||0)).forEach(x=>{if(x.venue&&!seen.has(x.venue))seen.set(x.venue,1)});return [...seen.keys()]}
+function venueRow(h){const vs=venues();if(h.venue&&!vs.includes(h.venue))vs.unshift(h.venue);
+  return `<div class="sec"><div class="lbl">Casino / location <span>${h.venue?'':'optional'}</span></div><div class="chips wrapchips">${vs.map(v=>`<button class="chip ${h.venue==v?'on':''}" data-a="venue" data-v="${esc(v)}">${esc(v)}</button>`).join('')}<button class="chip" data-a="newvenue">+ Add location</button></div></div>`}
+function setVenue(obj,v){obj.venue=v;const r=(DB.settings.rakeByVenue||{})[v];if(r&&'rake' in obj)obj.rake={...r}}
+
+/* ============ profit & loss ============ */
+DB.sessions=DB.sessions||[];
+const sNet=s=>num(s.cashout)-num(s.buyin);
+function plFiltered(){const f=ui.pf||{};return DB.sessions.slice().sort((a,b)=>a.ts-b.ts).filter(s=>(!f.venue||s.venue==f.venue)&&(!f.game||s.game==f.game)&&(!f.stakes||`${s.sb}/${s.bb}`==f.stakes))}
+function fmtDur(ms){const m=Math.max(0,Math.round(ms/60000));return `${Math.floor(m/60)}h ${String(m%60).padStart(2,'0')}m`}
+function plChart(ss,cur){
+  if(ss.length<2)return `<p class="muted" style="margin:6px 0 0">The graph appears after two sessions.</p>`;
+  const W=340,H=150,P=8;let c=0;const pts=[0,...ss.map(s=>c+=sNet(s))];
+  const mn=Math.min(0,...pts),mx=Math.max(0,...pts),rng=mx-mn||1;
+  const x=i=>P+i*(W-2*P)/(pts.length-1),y=v=>P+(mx-v)*(H-2*P)/rng;
+  const d=pts.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+  const last=pts[pts.length-1],col=last>=0?'var(--good)':'var(--bad)';
+  return `<svg class="plc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Running profit over ${ss.length} sessions, now ${money({cur},last,true)}">
+    <line x1="${P}" x2="${W-P}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="4 4"/>
+    <path d="${d}L${x(pts.length-1)},${y(0)}L${x(0)},${y(0)}Z" fill="${col}" opacity=".12"/>
+    <path d="${d}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="${x(pts.length-1)}" cy="${y(last)}" r="4.5" fill="${col}"/>
+    <text x="${W-P}" y="${Math.max(14,y(mx)+12)}" text-anchor="end" font-size="11" fill="var(--muted)">${money({cur},mx,true)}</text>
+    ${mn<0?`<text x="${W-P}" y="${H-P-2}" text-anchor="end" font-size="11" fill="var(--muted)">${money({cur},mn,true)}</text>`:''}
+  </svg>`;
+}
+function rPL(){
+  const ss=plFiltered(),cur=DB.settings.cur||'$',f=ui.pf||(ui.pf={});
+  const net=ss.reduce((a,s)=>a+sNet(s),0),hrs=ss.reduce((a,s)=>a+num(s.hours),0);
+  const bbHr=ss.filter(s=>num(s.bb)>0&&num(s.hours)>0);const bbw=bbHr.reduce((a,s)=>a+sNet(s)/num(s.bb),0),bbh=bbHr.reduce((a,s)=>a+num(s.hours),0);
+  let html=header('Profit & loss','Your cash game sessions',`<button class="icon-btn" data-a="go" data-v="list" aria-label="Back">${I.back}</button>`);
+  const A=DB.active;
+  if(A)html+=`<div class="banner"><div><b>Playing at ${esc(A.venue||'the table')} · ${fmtDur(Date.now()-A.start)}</b>${A.sb}/${A.bb} ${gShort(A.game)} · in for ${money({cur},num(A.buyin))}</div><button data-a="rebuy">+ Rebuy</button><button data-a="cashout">Cash out</button></div>`;
+  html+=`<div class="tiles"><div class="tile"><span>Net</span><b class="${net>=0?'pos':'neg'}">${money({cur},net,true)}</b></div><div class="tile"><span>Hourly</span><b>${hrs?money({cur},net/hrs,true):'–'}</b></div><div class="tile"><span>Hours</span><b>${Math.round(hrs*10)/10}</b></div><div class="tile"><span>bb / hr</span><b>${bbh?(Math.round(bbw/bbh*10)/10):'–'}</b></div></div>`;
+  html+=`<div class="sec">${plChart(ss,cur)}</div>`;
+  const uniq=fn=>[...new Set(DB.sessions.map(fn).filter(Boolean))];
+  const frow=(k,vals,lab=v=>v)=>vals.length>1?`<div class="chips">${['',...vals].map(v=>`<button class="chip ${(f[k]||'')==v?'on':''}" data-a="setpf" data-v="${k}:${esc(v)}">${v?esc(lab(v)):(k=='venue'?'All locations':k=='game'?'All games':'All stakes')}</button>`).join('')}</div>`:'';
+  html+=`<div class="sec">${frow('venue',uniq(s=>s.venue))}${frow('game',uniq(s=>s.game),gShort)}${frow('stakes',uniq(s=>`${s.sb}/${s.bb}`))}</div>`;
+  if(!DB.sessions.length)html+=`<div class="empty"><p><b>No sessions yet.</b></p><p>Tap <b>Start session</b> when you sit down. It times the session and asks for your cash-out when you leave. You can also add past sessions.</p></div>`;
+  html+=ss.slice().reverse().map(s=>{const n=sNet(s);return `<button class="hand" data-a="editsess" data-v="${s.id}"><span class="meta" style="grid-column:1/3"><span class="line1">${esc(s.venue||'Unknown location')} · ${s.sb}/${s.bb} ${s.game!='NLHE'?gShort(s.game):''}</span><span class="line2">${new Date(s.ts).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})} · ${num(s.hours)?Math.round(num(s.hours)*10)/10+'h':'no time'} · in ${money({cur},num(s.buyin))}, out ${money({cur},num(s.cashout))}</span></span><span class="net ${n>0?'pos':n<0?'neg':''}">${money({cur},n,true)}</span></button>`}).join('');
+  app.innerHTML=html;
+  setDock(`<div class="row"><button class="big ghost" style="flex:0 0 42%" data-a="addsess">Add past</button>${A?`<button class="big primary" data-a="cashout">Cash out</button>`:`<button class="big primary" data-a="startsess">Start session</button>`}</div>`);
+}
+function sessForm(s,title,okAct){
+  const vs=venues(),d=new Date(s.ts),iso=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  openModal(`<h3>${title}</h3><div class="fields">
+    <label style="grid-column:1/-1">Casino / location<input id="s-venue" list="venuelist" value="${esc(s.venue||'')}" placeholder="e.g. Aria"><datalist id="venuelist">${vs.map(v=>`<option value="${esc(v)}">`).join('')}</datalist></label>
+    <label>Date<input id="s-date" type="date" value="${iso}"></label>
+    <label>Game<select id="s-game">${Object.keys(GAMES).filter(g=>!GAMES[g].hidden||s.game==g).map(g=>`<option value="${g}" ${s.game==g?'selected':''}>${gShort(g)}</option>`).join('')}</select></label>
+    <label>Small blind<input id="s-sb" inputmode="decimal" value="${s.sb}"></label>
+    <label>Big blind<input id="s-bb" inputmode="decimal" value="${s.bb}"></label>
+    <label>Total buy-in<input id="s-buyin" inputmode="decimal" value="${s.buyin??''}" placeholder="incl. rebuys"></label>
+    <label>Cash-out<input id="s-cashout" inputmode="decimal" value="${s.cashout??''}"></label>
+    <label>Hours played<input id="s-hours" inputmode="decimal" value="${s.hours??''}"></label>
+    <label style="grid-column:1/-1">Notes<input id="s-notes" value="${esc(s.notes||'')}" placeholder="Table was soft, left tilted…"></label>
+  </div><div class="row" style="margin-top:12px">${s.id&&DB.sessions.some(x=>x.id==s.id)?`<button class="big ghost danger" data-a="delsess" data-v="${s.id}">${ui.confirmDelS?'Tap again':'Delete'}</button>`:`<button class="big ghost" data-a="modal-close">Cancel</button>`}<button class="big primary" data-a="${okAct}" data-v="${s.id||''}">Save</button></div>`);
+}
+function readSessForm(base){
+  const g=id=>document.getElementById(id).value,dt=g('s-date');
+  const o=Object.assign({},base,{venue:g('s-venue').trim(),game:g('s-game'),sb:num(g('s-sb')),bb:num(g('s-bb')),buyin:num(g('s-buyin')),cashout:num(g('s-cashout')),hours:num(g('s-hours')),notes:g('s-notes')});
+  if(dt){const [y,m,d]=dt.split('-').map(Number);const old=new Date(base.ts||Date.now());o.ts=new Date(y,m-1,d,old.getHours(),old.getMinutes()).getTime()}
+  return o;
+}
+function newSess(){const s=DB.settings;return {id:uid(),ts:Date.now(),venue:s.venue||'',game:s.game,sb:s.sb,bb:s.bb,buyin:'',cashout:'',hours:'',notes:''}}
+const PL={
+  pl:()=>{view='pl';render();scrollTo(0,0)},
+  setpf:v=>{const i=v.indexOf(':');ui.pf=ui.pf||{};ui.pf[v.slice(0,i)]=v.slice(i+1);rPL()},
+  venue:v=>{setVenue(D,D.venue==v?'':v);persistDraft();render()},
+  newvenue:()=>openModal(`<h3>Add a location</h3><input id="newvenue" placeholder="e.g. Bellagio, Home game" maxlength="40"><div class="row" style="margin-top:10px"><button class="big ghost" data-a="modal-close">Cancel</button><button class="big primary" data-a="addvenue">Add</button></div>`),
+  addvenue:()=>{const v=document.getElementById('newvenue').value.trim();document.getElementById('modal').hidden=true;if(v){setVenue(D,v);persistDraft()}render()},
+  startsess:()=>{const s=DB.settings;openModal(`<h3>Start a session</h3><div class="fields">
+    <label style="grid-column:1/-1">Casino / location<input id="s-venue" list="venuelist" value="${esc(s.venue||'')}"><datalist id="venuelist">${venues().map(v=>`<option value="${esc(v)}">`).join('')}</datalist></label>
+    <label>Game<select id="s-game">${Object.keys(GAMES).filter(g=>!GAMES[g].hidden).map(g=>`<option value="${g}" ${s.game==g?'selected':''}>${gShort(g)}</option>`).join('')}</select></label>
+    <label>Buy-in<input id="s-buyin" inputmode="decimal" value="${s.heroStack||''}"></label>
+    <label>Small blind<input id="s-sb" inputmode="decimal" value="${s.sb}"></label><label>Big blind<input id="s-bb" inputmode="decimal" value="${s.bb}"></label>
+  </div><div class="row" style="margin-top:12px"><button class="big ghost" data-a="modal-close">Cancel</button><button class="big primary" data-a="startsess-ok">Start</button></div>`)},
+  'startsess-ok':()=>{const g=id=>document.getElementById(id).value;DB.active={start:Date.now(),venue:g('s-venue').trim(),game:g('s-game'),sb:num(g('s-sb')),bb:num(g('s-bb')),buyin:num(g('s-buyin'))};Object.assign(DB.settings,{venue:DB.active.venue,game:DB.active.game,sb:DB.active.sb,bb:DB.active.bb});save();document.getElementById('modal').hidden=true;toast('Session started');render()},
+  rebuy:()=>openModal(`<h3>Add a rebuy</h3><input id="rb" inputmode="decimal" placeholder="amount"><div class="row" style="margin-top:10px"><button class="big ghost" data-a="modal-close">Cancel</button><button class="big primary" data-a="rebuy-ok">Add</button></div>`),
+  'rebuy-ok':()=>{const v=num(document.getElementById('rb').value);document.getElementById('modal').hidden=true;if(v>0&&DB.active){DB.active.buyin=num(DB.active.buyin)+v;save();toast('Rebuy added')}render()},
+  cashout:()=>{const A=DB.active;if(!A)return;sessForm({id:uid(),ts:A.start,venue:A.venue,game:A.game,sb:A.sb,bb:A.bb,buyin:A.buyin,cashout:'',hours:Math.round((Date.now()-A.start)/360000)/10,notes:''},'Cash out','savesess-active')},
+  'savesess-active':v=>{const s=readSessForm({id:v,ts:DB.active.start});DB.sessions.push(s);DB.active=null;save();document.getElementById('modal').hidden=true;toast(`Session saved · ${money({cur:DB.settings.cur},sNet(s),true)}`);render()},
+  addsess:()=>{ui.confirmDelS=false;sessForm(newSess(),'Add a session','savesess')},
+  editsess:v=>{ui.confirmDelS=false;sessForm(DB.sessions.find(s=>s.id==v),'Edit session','savesess')},
+  savesess:v=>{const old=DB.sessions.find(s=>s.id==v);const s=readSessForm(old||{id:v,ts:Date.now()});if(old)Object.assign(old,s);else DB.sessions.push(s);save();document.getElementById('modal').hidden=true;render()},
+  delsess:v=>{if(!ui.confirmDelS){ui.confirmDelS=true;const b=document.querySelector('[data-a=delsess]');if(b)b.textContent='Tap again';return}DB.sessions=DB.sessions.filter(s=>s.id!=v);ui.confirmDelS=false;save();document.getElementById('modal').hidden=true;render()},
+};
+
+/* ============ next hand: button moves one seat ============ */
+function shiftPos(n,p){const cw=clockwise(n),i=cw.indexOf(p);return i<0?null:cw[(i-1+cw.length)%cw.length]}
+function endStacks(h){
+  const S=sim(h),st=settle(h,S),out={};
+  const u=st.u,known=st.Ws.length&&st.Ws.every(w=>w.length)&&!!S.done;
+  const paid=st.total-st.rake;
+  for(const p of POS[h.n]){const x=S.P[p];let v=x.stack-x.ante-x.inv+(u&&u.p==p?u.amt:0);
+    if(known)st.Ws.forEach(w=>{if(w.includes(p))v+=paid/st.Ws.length/w.length});else if(!x.folded&&!S.done)v=x.stack;
+    out[p]=r2(v)}
+  if(h.heroPos&&st.net!=null)out[h.heroPos]=r2(stackOf(h,h.heroPos)+st.net);
+  return out;
+}
+function nextHandFrom(prev){
+  const h=newHand(),end=endStacks(prev);
+  Object.assign(h,{game:prev.game,sb:prev.sb,bb:prev.bb,straddle:prev.straddle,ante:prev.ante,n:prev.n,venue:prev.venue,cur:prev.cur,rake:prev.rake?{...prev.rake}:h.rake});
+  h.heroPos=prev.heroPos?shiftPos(prev.n,prev.heroPos):null;
+  h.stacks={};for(const p of POS[prev.n]){const np=shiftPos(prev.n,p);if(np&&end[p]>0)h.stacks[np]=String(end[p])}
+  if(h.heroPos&&h.stacks[h.heroPos]){h.heroStack=num(h.stacks[h.heroPos]);delete h.stacks[h.heroPos]}else h.heroStack=prev.heroStack;
+  return h;
+}
+A.nexthand=v=>{const prev=DB.hands.find(x=>x.id==(v||ui.openId));if(!prev)return A.new();D=nextHandFrom(prev);ui.editing=null;ui.sel={};view='setup';persistDraft();render();scrollTo(0,0);toast(prev.heroPos?`Button moved · you're ${D.heroPos} now`:'Next hand')};
+Object.assign(A,PL);
 function rerenderPad(){if(inModal())return renderShowModal();render()}
 
 /* long-press a seat to edit its stack */
