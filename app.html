@@ -5,33 +5,39 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: single-column phone app; green felt table on top, thumb-zone controls docked to the bottom edge. */
+/* Layout: single-column phone app; green felt table on top, thumb-zone controls docked to the bottom edge.
+   Direction (unslop pass): quick, discreet, exact. World: a card room after dark, felt, chips and card stock.
+   Chrome stays graphite and quiet; the felt table and the card faces carry the color. Signature: real dealer and blind buttons.
+   Design pass guided by unslop by Damir Sokolovsky (@heydamir), CC BY 4.0. */
 :root{
-  --bg:#EDF0EC; --surface:#FFFFFF; --surface-2:#F5F7F4; --ink:#14201B; --muted:#5D6A63; --line:#D4DBD5;
+  --bg:#F7F7F6; --surface:#FFFFFF; --surface-2:#F1F1F0; --ink:#171717; --muted:#5C5C5A; --faint:#767674; --line:#E4E4E2;
+  --btn:#171717; --btn-ink:#FFFFFF;
   --felt:#1E5A43; --felt-2:#16402F; --felt-ink:#E9F2EC; --rail:#3A2A1E;
   --accent:#D2432A; --accent-ink:#FFFFFF; --brass:#C99A3A;
-  --good:#1D8A4A; --bad:#C8312B;
+  --good:#16A34A; --bad:#DC2626;
   --s:#232A27; --h:#C8312B; --d:#C8312B; --c:#232A27;
-  --shadow:0 1px 2px rgba(20,32,27,.08),0 4px 14px rgba(20,32,27,.06);
+  --shadow:0 1px 2px rgba(0,0,0,.05);
   --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
   --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0D1311; --surface:#161F1B; --surface-2:#1C2722; --ink:#E6EDE8; --muted:#93A29A; --line:#28352E;
+  --bg:#141415; --surface:#19191B; --surface-2:#232325; --ink:#EDEDED; --muted:#A1A1A6; --faint:#85858B; --line:#2C2C2F;
+  --btn:#EDEDED; --btn-ink:#141415;
   --felt:#18503B; --felt-2:#0F3123; --felt-ink:#E9F2EC; --rail:#2A1F17;
   --accent:#F0634A; --accent-ink:#1A0D09; --brass:#D9AE52;
-  --good:#4CC77F; --bad:#FF6B5E;
+  --good:#4CC38A; --bad:#E5484D;
   --s:#4A5651; --h:#D8443A; --d:#D8443A; --c:#4A5651;
-  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.25);
+  --shadow:0 0 0 1px rgba(237,237,237,.04);
   color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0D1311; --surface:#161F1B; --surface-2:#1C2722; --ink:#E6EDE8; --muted:#93A29A; --line:#28352E;
+  --bg:#141415; --surface:#19191B; --surface-2:#232325; --ink:#EDEDED; --muted:#A1A1A6; --faint:#85858B; --line:#2C2C2F;
+  --btn:#EDEDED; --btn-ink:#141415;
   --felt:#18503B; --felt-2:#0F3123; --felt-ink:#E9F2EC; --rail:#2A1F17;
   --accent:#F0634A; --accent-ink:#1A0D09; --brass:#D9AE52;
-  --good:#4CC77F; --bad:#FF6B5E;
+  --good:#4CC38A; --bad:#E5484D;
   --s:#4A5651; --h:#D8443A; --d:#D8443A; --c:#4A5651;
-  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.25);
+  --shadow:0 0 0 1px rgba(237,237,237,.04);
   color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -292,6 +298,55 @@ html.discreet body::after{content:"";position:fixed;inset:0;background:#000;opac
 .big small.nh{margin-left:6px}
 .fields select{width:100%}
 @media (max-width:380px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---- unslop pass: sentence case, calmer weights, one accent, radius by size ---- */
+.top h1{font-weight:600}
+.top h1 small,.lbl,.pot,.street h4,.tile span,.tag{text-transform:none;letter-spacing:0}
+.top h1 small{font-size:13px;font-weight:400;color:var(--muted);margin-top:4px}
+.lbl{font-size:13px;font-weight:500;color:var(--muted)}
+.lbl span{color:var(--faint)}
+.street h4{font-family:var(--f-body);font-size:13px;font-weight:600;color:var(--muted)}
+.pot{font-family:var(--f-body);font-size:13px;font-weight:500}.pot b{font-family:var(--f-display);font-weight:600}
+.tile span{font-size:12px;font-weight:500}
+.tile b,.stats b,.hand .net,.hero-sum .n,.netbox b,.amt b,.to-act b,.rk-n{font-weight:600}
+.hero-sum .t{font-weight:600}
+.tag{font-size:12px;font-weight:500;padding:2px 8px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted)}
+.tag.hot{color:var(--ink);border-color:var(--line)}
+.tag.hot::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px}
+.tag.ex{background:transparent;color:var(--faint);border-style:dashed;border-color:var(--line)}
+.tag.warn{background:transparent;color:var(--ink)}
+.tag.warn::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--brass);margin-right:6px;vertical-align:1px}
+.chip{height:32px;padding:0 12px;border-radius:8px;font-weight:500}
+.chip.on,.fbtn.on{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
+.primary{background:var(--btn);color:var(--btn-ink)}
+.big{height:52px;border-radius:12px;font-weight:600;font-size:17px}
+.big:active,.abtn:active,.chip:active,.gb:active,.rk:active,.key:active{transform:scale(.98)}
+.big,.abtn,.chip,.gb,.rk,.key,.st,.cg,.list-btn,.hand{transition:transform .12s cubic-bezier(.22,1,.36,1),background-color .15s cubic-bezier(.22,1,.36,1)}
+.abtn{border-radius:12px;font-weight:600}
+.a-raise{background:#C2381F;color:#fff}
+.gb,.rk,.key,.q{font-weight:600}
+.gb.on{background:var(--btn);border-color:var(--btn);color:var(--btn-ink)}
+.rk.on{background:var(--btn);color:var(--btn-ink)}
+.seg button.on{font-weight:600}
+.hand{border-radius:12px;padding:12px 16px;box-shadow:none;border:1px solid var(--line)}
+.hand .line1{font-weight:500}
+.list-btn{font-weight:500;border-radius:12px}
+.list-btn svg{width:18px;height:18px;color:var(--faint);flex:none}
+.banner{border-radius:12px;padding:12px 16px}
+.banner button{font-weight:600;border-radius:8px}
+.notes,.netbox,.pad,.now,.wrow,.qfield,.tile,.plc{border-radius:12px}
+.notes{padding:12px 16px}
+.act{border-radius:6px}
+.act b{font-weight:600}
+.nuts{font-weight:600;letter-spacing:.02em}
+.seat .p{font-weight:600}
+.cd{font-weight:600}
+.sec{margin-top:20px}
+.empty b{font-weight:600}
+.made{font-weight:500}
+.made b{font-weight:600}
+.replay-bar .key svg{width:20px;height:20px}
+.icon-btn svg{stroke-width:1.75}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:380px){.seat{width:50px}.seat .p{font-size:12.5px}.rk{font-size:19px}}
 </style>
@@ -606,6 +661,12 @@ const I={
   bolt:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>',
   filter:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 5h18M6 12h12M10 19h4"/></svg>',
   chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg>',
+  copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg>',
+  next:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+  first:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>',
+  last:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>',
+  prev:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 5v14L7 12z"/></svg>',
+  fwd:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5v14l11-7z"/></svg>',
   play:'<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>'
 };
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,1800)}
@@ -672,7 +733,7 @@ function rList(){
   const nf=activeFilters();
   html+=`<div class="stats"><span><b>${shown.length}</b> hands</span>${cnt?`<span><b class="${net>=0?'pos':'neg'}">${money({cur},net,true)}</b> in these hands</span>`:''}<button class="txt-btn fbtn ${nf?'on':''}" data-a="filters">${I.filter} Filter${nf?' · '+nf:''}</button></div>`;
   html+=`<div class="chips" role="tablist">${tagSet.map(t=>`<button class="chip ${t==ui.f.tag?'on':''}" data-a="filter" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
-  if(!shown.length)html+=all.length?`<div class="empty"><p>No hands match these filters.</p><button class="txt-btn" data-a="clear-f">Clear filters</button></div>`:`<div class="empty"><p><b>No hands yet.</b></p><p>Tap <b>New hand</b> after a spot you want to study, or <b>Quick</b> to jot it down in 10 seconds and finish later.</p></div>`;
+  if(!shown.length)html+=all.length?`<div class="empty"><p>No hands match these filters.</p><button class="txt-btn" data-a="clear-f">Clear filters</button></div>`:`<div class="empty"><p><b>No hands yet</b></p><p>Tap <b>New hand</b> after a spot you want to study, or <b>Quick</b> to jot it down in 10 seconds and finish later.</p></div>`;
   // group by session: same day + venue
   const groups=[];for(const h of shown){const k=dayKey(h.ts)+'|'+(h.venue||'');let g=groups[groups.length-1];if(!g||g.k!==k){g={k,h:[],ts:h.ts,venue:h.venue||''};groups.push(g)}g.h.push(h)}
   for(const g of groups){
@@ -752,7 +813,7 @@ function rSetup(){
     <p class="muted" style="margin:0 0 8px">Leave blank to use your stack. You can also hold a seat on the table to change it.</p>
     <div class="stacks">${P.map(p=>`<label class="${p==h.heroPos?'me':''}">${p==h.heroPos?'You':p}<input id="st-${p}" data-st="${p}" inputmode="decimal" placeholder="${h.heroStack}" value="${p==h.heroPos?'':esc(h.stacks[p]??'')}" ${p==h.heroPos?'disabled':''}></label>`).join('')}</div></details></div>`;
   app.innerHTML=html;
-  setDock(`<button class="big primary" data-a="start">Start action →</button>${h.heroPos?'':'<p class="dock-note">No position picked. You can still log the action.</p>'}`);
+  setDock(`<button class="big primary" data-a="start">Start action →</button>${h.heroPos?'':'<p class="dock-note">No position picked, you can still log the action</p>'}`);
 }
 
 /* ---- quick capture ---- */
@@ -903,9 +964,9 @@ function rDetail(){
   if(shRows.length&&(sh.length||madeHTML(h,h.hero)))html+=`<div class="sec"><div class="lbl">${sh.length?'Showdown':'Your hand'}</div><div class="wlist">${shRows.map(([p,c])=>`<div class="wrow"><span class="wname">${pName(h,p)||'?'}${madeHTML(h,c)}</span><span class="wcards ${c.length>2?'xs':'sm'}">${p===h.heroPos?heroCards(h):cards(Array.from({length:Math.max(c.length,GAMES[h.game].cards)},(_,i)=>c[i]||null))}</span></div>`).join('')}</div></div>`;
   if(h.notes)html+=`<div class="sec"><div class="lbl">Notes</div><div class="notes">${esc(h.notes)}</div></div>`;
   html+=`<div class="sec"><div class="lbl">Export <span>paste into GTO Wizard, a tracker, or your notes</span></div><div class="btn-line">
-    <button class="list-btn" data-a="copy-hh"><span>Copy hand history<small>PokerStars text format, for GTO Wizard / trackers</small></span>⧉</button>
-    <button class="list-btn" data-a="copy-spot"><span>Copy solver spot<small>Pot, effective stacks, board & line for PioSOLVER / GTO+</small></span>⧉</button>
-    <button class="list-btn" data-a="dup"><span>Use as template<small>Start a new hand with this table & stakes</small></span>→</button>
+    <button class="list-btn" data-a="copy-hh"><span>Copy hand history<small>PokerStars text format, for GTO Wizard / trackers</small></span>${I.copy}</button>
+    <button class="list-btn" data-a="copy-spot"><span>Copy solver spot<small>Pot, effective stacks, board & line for PioSOLVER / GTO+</small></span>${I.copy}</button>
+    <button class="list-btn" data-a="dup"><span>Use as template<small>Start a new hand with this table & stakes</small></span>${I.next}</button>
     <button class="list-btn danger" data-a="del"><span>${ui.confirmDel?'Tap again to delete for good':'Delete hand'}</span></button>
   </div></div>`;
   if(h.actions.length)html+=`<div class="sec"><div class="lbl">Hand history preview</div><div class="hh">${esc(toHH(h))}</div></div>`;
@@ -937,7 +998,7 @@ function rReplay(){
     html+=`<div class="now end">${sh.map(([p,c])=>`<span>${p} ${cards(c,'xs')}</span>`).join(' ')} ${st.net!=null?`<span>Result <b class="${st.net>0?'pos':st.net<0?'neg':''}">${money(h,st.net,true)}</b></span>`:''}</div>`;
   }
   app.innerHTML=html;
-  setDock(`<div class="replay-bar"><button class="key" data-a="rk" data-v="0" aria-label="Start">⏮</button><button class="key" data-a="rk" data-v="-1" aria-label="Back one step">◀</button><span class="rk-n">${ui.rk} / ${N}</span><button class="key" data-a="rk" data-v="+1" aria-label="Next step">▶</button><button class="key" data-a="rk" data-v="end" aria-label="End">⏭</button></div>`);
+  setDock(`<div class="replay-bar"><button class="key" data-a="rk" data-v="0" aria-label="Start">${I.first}</button><button class="key" data-a="rk" data-v="-1" aria-label="Back one step">${I.prev}</button><span class="rk-n">${ui.rk} / ${N}</span><button class="key" data-a="rk" data-v="+1" aria-label="Next step">${I.fwd}</button><button class="key" data-a="rk" data-v="end" aria-label="End">${I.last}</button></div>`);
 }
 
 /* ---- settings ---- */
@@ -953,12 +1014,12 @@ function rSettings(){
   html+=`<div class="sec"><div class="lbl">Card entry</div><div class="seg"><button class="${s.cardInput!='grid'?'on':''}" data-a="setcard" data-v="pad">Rank, then suit</button><button class="${s.cardInput=='grid'?'on':''}" data-a="setcard" data-v="grid">All 52 cards</button></div></div>`;
   const solver=DB.hands.filter(h=>h.tags.includes('Solver')&&!h.sample&&h.actions.length);
   html+=`<div class="sec"><div class="lbl">Export</div><div class="btn-line">
-    <button class="list-btn" data-a="copy-all" data-v="solver"><span>Copy all “Solver” hands<small>${solver.length} hand${solver.length==1?'':'s'} as one hand-history text block</small></span>⧉</button>
-    <button class="list-btn" data-a="copy-all" data-v="all"><span>Copy every hand history<small>${DB.hands.filter(h=>!h.sample&&h.actions.length).length} hands with full action</small></span>⧉</button>
+    <button class="list-btn" data-a="copy-all" data-v="solver"><span>Copy all “Solver” hands<small>${solver.length} hand${solver.length==1?'':'s'} as one hand-history text block</small></span>${I.copy}</button>
+    <button class="list-btn" data-a="copy-all" data-v="all"><span>Copy every hand history<small>${DB.hands.filter(h=>!h.sample&&h.actions.length).length} hands with full action</small></span>${I.copy}</button>
   </div></div>`;
   html+=`<div class="sec"><div class="lbl">Backup <span>hands live on this device only</span></div><div class="btn-line">
-    <button class="list-btn" data-a="backup"><span>Copy backup<small>Paste it into a note or email to keep it safe</small></span>⧉</button>
-    <button class="list-btn" data-a="restore"><span>Restore from backup<small>Adds hands from a pasted backup</small></span>→</button>
+    <button class="list-btn" data-a="backup"><span>Copy backup<small>Paste it into a note or email to keep it safe</small></span>${I.copy}</button>
+    <button class="list-btn" data-a="restore"><span>Restore from backup<small>Adds hands from a pasted backup</small></span>${I.next}</button>
     ${DB.hands.some(h=>h.sample)?`<button class="list-btn" data-a="clear-ex"><span>Remove example hands</span></button>`:''}
   </div></div>`;
   html+=`<div class="sec"><div class="lbl">Currency symbol</div><div class="seg">${['$','€','£','₩','¥'].map(c=>`<button class="${s.cur==c?'on':''}" data-a="curr" data-v="${c}">${c}</button>`).join('')}</div></div>`;
@@ -1120,7 +1181,7 @@ function rPL(){
   const uniq=fn=>[...new Set(DB.sessions.map(fn).filter(Boolean))];
   const frow=(k,vals,lab=v=>v)=>vals.length>1?`<div class="chips">${['',...vals].map(v=>`<button class="chip ${(f[k]||'')==v?'on':''}" data-a="setpf" data-v="${k}:${esc(v)}">${v?esc(lab(v)):(k=='venue'?'All locations':k=='game'?'All games':'All stakes')}</button>`).join('')}</div>`:'';
   html+=`<div class="sec">${frow('venue',uniq(s=>s.venue))}${frow('game',uniq(s=>s.game),gShort)}${frow('stakes',uniq(s=>`${s.sb}/${s.bb}`))}</div>`;
-  if(!DB.sessions.length)html+=`<div class="empty"><p><b>No sessions yet.</b></p><p>Tap <b>Start session</b> when you sit down. It times the session and asks for your cash-out when you leave. You can also add past sessions.</p></div>`;
+  if(!DB.sessions.length)html+=`<div class="empty"><p><b>No sessions yet</b></p><p>Tap <b>Start session</b> when you sit down. It times the session and asks for your cash-out when you leave. You can also add past sessions.</p></div>`;
   html+=ss.slice().reverse().map(s=>{const n=sNet(s);return `<button class="hand" data-a="editsess" data-v="${s.id}"><span class="meta" style="grid-column:1/3"><span class="line1">${esc(s.venue||'Unknown location')} · ${s.sb}/${s.bb} ${s.game!='NLHE'?gShort(s.game):''}</span><span class="line2">${new Date(s.ts).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})} · ${num(s.hours)?Math.round(num(s.hours)*10)/10+'h':'no time'} · in ${money({cur},num(s.buyin))}, out ${money({cur},num(s.cashout))}</span></span><span class="net ${n>0?'pos':n<0?'neg':''}">${money({cur},n,true)}</span></button>`}).join('');
   app.innerHTML=html;
   setDock(`<div class="row"><button class="big ghost" style="flex:0 0 42%" data-a="addsess">Add past</button>${A?`<button class="big primary" data-a="cashout">Cash out</button>`:`<button class="big primary" data-a="startsess">Start session</button>`}</div>`);
