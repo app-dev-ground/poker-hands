@@ -321,7 +321,7 @@ html.discreet body::after{content:"";position:fixed;inset:0;background:#000;opac
 /* ---- gameday pass: black header band, warm paper, chunky outlined cards with hard offset shadows,
    heavy serif titles, wide-tracked uppercase labels, pill toggles, condensed numerals, coloured stat tiles ---- */
 body::before{background:var(--band)}
-.top{background:var(--band);color:#fff;margin-left:calc(-1 * max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1 * max(16px,env(safe-area-inset-right,0px)));padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px));margin-bottom:14px;min-height:62px;border-bottom:var(--bw) solid var(--band-edge)}
+.top{background:var(--band);color:#fff;top:0;margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(10px + env(safe-area-inset-top,0px));min-height:calc(62px + env(safe-area-inset-top,0px));box-shadow:0 -200px 0 200px var(--band);margin-left:calc(-1 * max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1 * max(16px,env(safe-area-inset-right,0px)));padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px));margin-bottom:14px;min-height:62px;border-bottom:var(--bw) solid var(--band-edge)}
 .top h1{font-family:var(--f-serif);font-weight:900;font-size:25px;letter-spacing:-.015em;color:#fff;line-height:1.02}
 .top h1 small{font-family:var(--f-body);font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#C9C3B6;margin-top:5px}
 .top .icon-btn{color:#fff}
@@ -446,7 +446,7 @@ summary::after{font-weight:700;color:var(--ink)}
 .list-btn svg{width:20px;height:20px;flex:none;color:var(--ink)}
 .sec{margin-top:22px}
 /* table stays pinned under the header while logging the action */
-.tstick{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--hh,62px));z-index:4;background:var(--bg);margin-top:-10px;padding:6px 0 4px;border-bottom:1.5px solid var(--line-2)}
+.tstick{position:sticky;top:var(--hh,62px);z-index:4;background:var(--bg);margin-top:-10px;padding:6px 0 4px;border-bottom:1.5px solid var(--line-2)}
 .tstick .hint{margin-bottom:0}
 .setup-table{margin-top:14px}
 .savebtn{width:auto;min-width:44px;padding:0 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:46px}
