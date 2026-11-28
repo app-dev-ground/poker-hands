@@ -482,6 +482,15 @@ select{padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns=
 .banner:has(button+button) div{flex:1 1 100%}
 .banner:has(button+button) button{flex:1}
 .dock .row>.big.primary{flex:1.35}
+.dock .row>.dock-s{flex:0 0 68px;flex-direction:column;gap:3px;padding:0;font-size:10px;letter-spacing:.1em}
+.dock-s svg{width:20px;height:20px}
+textarea.typed{min-height:150px;font-size:17px;line-height:1.45}
+.tp-card{background:var(--surface);border:var(--bw) solid var(--edge);border-radius:16px;box-shadow:var(--hard);padding:6px 14px}
+.tp-row{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;align-items:center;padding:9px 0;border-bottom:1.5px solid var(--line)}
+.tp-row:last-child{border-bottom:0}
+.tp-row>span{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.tp-row>div{font-size:15px;font-weight:600;min-width:0}
+.tp-row em{font-style:normal;color:var(--faint);font-weight:500}
 .swipe{position:relative;margin-bottom:12px}
 .swipe .hand{margin-bottom:0;position:relative;z-index:1;touch-action:pan-y;transition:transform .22s cubic-bezier(.22,1,.36,1),box-shadow .1s}
 .swipe-del{position:absolute;top:0;right:0;bottom:0;width:150px;border-radius:16px;background:var(--bad);color:#fff;border:var(--bw) solid var(--edge);display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:4px;padding-right:22px;font-weight:800;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
@@ -833,6 +842,7 @@ DB.settings=Object.assign({unit:'cur',cardInput:'pad',discreet:false,wake:true},
 let view='list',ui={pick:null,sel:{},sizing:false,amt:'',confirmDel:false,openId:null,qf:'hero',rk:0,f:{tag:'All',game:'',pos:'',stakes:'',venue:'',status:''}};
 const app=document.getElementById('app'),dock=document.getElementById('dock'),dockIn=document.getElementById('dockIn');
 const I={
+  pen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
   trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>',
   save:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4"/><path d="M8 20v-6h8v6"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -903,7 +913,7 @@ function canUndo(){return !!(D&&((D._u&&D._u.length)||D.actions.length||D.board.
 /* ============ render ============ */
 function render(){
   applyDiscreet();
-  ({pl:rPL,list:rList,setup:rSetup,action:rAction,finish:rFinish,detail:rDetail,settings:rSettings,quick:rQuick,replay:rReplay}[view]||rList)();
+  ({type:rType,pl:rPL,list:rList,setup:rSetup,action:rAction,finish:rFinish,detail:rDetail,settings:rSettings,quick:rQuick,replay:rReplay}[view]||rList)();
   wake(ENTRY.has(view));
 }
 function saveBtn(){const ok=D&&D._savedAt&&D._savedAt>=D._chgAt;return `<button class="icon-btn savebtn ${ok?'ok':''}" data-a="savenow" aria-label="Save now">${ok?I.check:I.save}<span>${ok?'Saved':'Save'}</span></button>`}
@@ -954,7 +964,7 @@ function rList(){
   }
   app.innerHTML=html;
   if(ui.selMode){const n=ui.picked.size;setDock(`<div class="row"><button class="big ghost" style="flex:0 0 38%" data-a="selmode">Cancel</button><button class="big primary delbtn" data-a="delpicked" ${n?'':'disabled'}>${I.trash} Delete${n?' '+n:''}</button></div>`);return}
-  setDock(`<div class="row"><button class="big ghost" style="flex:0 0 38%" data-a="quick">${I.bolt} Quick</button><button class="big primary" data-a="new">${I.plus} New hand</button></div>`);
+  setDock(`<div class="row"><button class="big ghost dock-s" data-a="quick">${I.bolt}<span>Quick</span></button><button class="big ghost dock-s" data-a="typehand">${I.pen}<span>Type</span></button><button class="big primary" data-a="new">${I.plus} New hand</button></div>`);
 }
 /* ---- deleting hands (removed from the store outright; Undo puts them back) ---- */
 function deleteHands(ids){
@@ -1048,6 +1058,124 @@ function rSetup(){
 }
 
 /* ---- quick capture ---- */
+/* ---- text entry: read a hand typed in plain words (all on-device, no network) ---- */
+function parseHandText(raw){
+  const SW={spade:'s',spades:'s',heart:'h',hearts:'h',diamond:'d',diamonds:'d',club:'c',clubs:'c','♠':'s','♥':'h','♦':'d','♣':'c'};
+  const RK='akqjt98765432';
+  let t=' '+String(raw||'').toLowerCase().replace(/[♠♥♦♣]/g,m=>' '+SW[m]+' ').replace(/[’`]/g,"'").replace(/\s+/g,' ')+' ';
+  const out={hero:[],board:[null,null,null,null,null],boardSeen:0,notes:[],acts:[],found:[]};
+  // game, table size, stakes
+  if(/double[ -]?board|\bdb ?plo\b/.test(t))out.game='DBPLO';else if(/\bplo\b|\bomaha\b/.test(t))out.game='PLO';else if(/\bhold ?'?em\b|\bnlh?e?\b/.test(t))out.game='NLHE';
+  let m;
+  if((m=t.match(/\b(\d{1,2})[ -]?(?:max|handed)\b/))&&+m[1]>=2&&+m[1]<=10)out.n=+m[1];
+  else if(/\bfull ?ring\b/.test(t))out.n=9;else if(/\bheads[ -]?up\b/.test(t)){out.n=2}
+  if((m=t.match(/\$?(\d+(?:\.\d+)?)\s*[\/-]\s*\$?(\d+(?:\.\d+)?)(?!\s*(?:max|handed))/))&&+m[2]>=+m[1]&&+m[2]<=1000){out.sb=+m[1];out.bb=+m[2]}
+  if((m=t.match(/\b(\d{1,2})\s*(?:players|people|guys|ways?|of us)\b/))&&+m[1]>=2&&+m[1]<=10)out.inHand=+m[1];
+  else if(/\b(?:multi ?way)\b/.test(t))out.inHand=3;
+  // hero position
+  const PW='utg ?\\+ ?[12]|utg1|utg2|utg|mp|middle position|lj|lojack|hj|hijack|co|cut ?off|btn|button|dealer|sb|small blind|bb|big blind';
+  const pmap=p=>{p=p.replace(/\s/g,'');return {utg1:'UTG+1','utg+1':'UTG+1',utg2:'UTG+2','utg+2':'UTG+2',utg:'UTG',mp:'MP',middleposition:'MP',lj:'LJ',lojack:'LJ',hj:'HJ',hijack:'HJ',co:'CO',cutoff:'CO',btn:'BTN',button:'BTN',dealer:'BTN',sb:'SB',smallblind:'SB',bb:'BB',bigblind:'BB'}[p]};
+  if((m=t.match(new RegExp(`\\b(?:i'?m|i am|i was|me|hero|i)\\b[^.,;]{0,24}?\\b(?:on|in|at|from|the)\\s+(?:the\\s+)?(${PW})\\b`)))||(m=t.match(new RegExp(`\\b(?:hero|me)\\s*\\(?(${PW})\\b`)))||(m=t.match(new RegExp(`\\b(${PW})\\s*\\(?(?:hero|me)\\b`))))out.pos=pmap(m[1]);
+  else if((m=t.match(new RegExp(`\\b(?:on|in|from|at)\\s+the\\s+(${PW})\\b`))))out.pos=pmap(m[1]);
+  // card reading helpers
+  const SUITW='spades?|hearts?|diamonds?|clubs?';
+  const readCards=(s,max)=>{ // reads cards from the start of s; returns {cards,len}
+    let i=0,cards=[];const filler=/^(?:\s|,|:|-|comes?|came|is|was|are|were|out|on|an?(?=\s+(?:10|[akqjt2-9])\b)|the|of|off|it)+/;
+    const fm=s.match(filler);if(fm)i=fm[0].length;
+    while(cards.length<max){
+      const rest=s.slice(i);let mm;
+      if((mm=rest.match(/^(10|[akqjt2-9])(?:\s*(?:of\s+)?(spades?|hearts?|diamonds?|clubs?)\b|([shdc])(?=[^a-z]|[akqjt]|$))?[\s,]*/))){
+        const r=mm[1]=='10'?'t':mm[1];
+        // a trailing "s"/"o" after two ranks means suited/offsuit in hero shorthand, not spades
+        const su=mm[2]?SW[mm[2]]:mm[3]||'x';cards.push(r+su);i+=mm[0].length;
+        if(mm[0].trim()===''&&false)break;continue}
+      break}
+    return {cards,len:i}};
+  const up=c=>c?(c[0]=='x'?'x':c[0].toUpperCase())+c[1]:c;
+  // hero hand
+  const HK=/\b(?:i (?:had|have|hold|held|got|get|was dealt|picked up|look down at|looked down at)|holding|hole cards?(?: are| were)?|my (?:hand|cards)(?: is| was| are| were)?|dealt|hero (?:has|had|holds))\b/;
+  let hs=null;
+  if((m=t.match(HK)))hs=t.slice(m.index+m[0].length);
+  else if((m=t.match(/\b(?:with|w\/)\s+(?=(?:10|[akqjt2-9]))/)))hs=t.slice(m.index+m[0].length);
+  else if((m=t.match(/^\s*((?:10|[akqjt2-9])(?:[shdc])?\s*(?:10|[akqjt2-9])[shdco]?\b)/)))hs=t; // starts with a hand like "AKs ..."
+  if(hs){
+    const g=out.game=='PLO'||out.game=='DBPLO'?4:2;let s2=hs.replace(/^\s*/,'');let mm;
+    if((mm=s2.match(/^((?:10|[akqjt2-9])\s*){2}\s*(?:of\s+|both\s+)?(spades?|hearts?|diamonds?|clubs?)\b/))){const rs=mm[0].match(/10|[akqjt2-9]/g).slice(0,2).map(r=>r=='10'?'t':r);out.hero=rs.map(r=>r+SW[mm[2]])}
+    else if((mm=s2.match(/^((?:10|[akqjt2-9])\s*)((?:10|[akqjt2-9]))\s*(s|suited|o|off ?suit|off)\b/))){const a=mm[1].trim()=='10'?'t':mm[1].trim(),b=mm[2]=='10'?'t':mm[2];out.hero=[a+'x',b+'x'];out.notes.push(/^s/.test(mm[3])&&mm[3]!='off'&&mm[3]!='offsuit'?'Hole cards suited':'Hole cards offsuit')}
+    else{const r=readCards(s2,g);out.hero=r.cards}
+    if(out.hero.length)out.found.push('hero')}
+  // board by street
+  const st=[['flop',/\bflops?\b(?:\s+(?:is|was|comes?|came|of))?/,0,3],['turn',/\bturns?\b(?:\s+(?:is|was|comes?|came))?/,3,1],['river',/\brivers?\b(?:\s+(?:is|was|comes?|came))?/,4,1]];
+  const streetAt=[];
+  for(const [name,re,at,k] of st){const mm=t.match(re);if(!mm)continue;streetAt.push([name,mm.index]);const r=readCards(t.slice(mm.index+mm[0].length),k);r.cards.forEach((c,j)=>out.board[at+j]=c);if(r.cards.length){out.boardSeen=Math.max(out.boardSeen,at+k);out.found.push(name)}else out.boardSeen=Math.max(out.boardSeen,at+k)}
+  // "J2 are spades", "the J and 2 are spades", "two spades on the flop", "monotone/all spades"
+  const suitRe=new RegExp(`(?:^|[\\s,])((?:10|[akqjt2-9])(?:\\s*(?:and|&|,)?\\s*(?:10|[akqjt2-9])){0,3})\\s+(?:are|is|were|was)\\s+(?:both\\s+|all\\s+)?(?:the\\s+)?(${SUITW})\\b`,'g');
+  let sm;while((sm=suitRe.exec(t))){
+    const ranks=(sm[1].match(/10|[akqjt2-9]/g)||[]).map(r=>r=='10'?'t':r),su=SW[sm[2]];
+    if(!ranks.length)continue;
+    for(const r of ranks){const bi=out.board.findIndex(c=>c&&c[0]==r&&c[1]=='x');if(bi>=0){out.board[bi]=r+su;continue}const hi=out.hero.findIndex(c=>c[0]==r&&c[1]=='x');if(hi>=0)out.hero[hi]=r+su}}
+  if((m=t.match(new RegExp(`\\b(?:monotone|all)\\s*(${SUITW})?\\b.*?\\bflop\\b|\\bflop\\b[^.]*?\\b(?:monotone|all)\\s+(${SUITW})`)))&&(m[1]||m[2])){const su=SW[m[1]||m[2]];for(let j=0;j<3;j++)if(out.board[j]&&out.board[j][1]=='x')out.board[j]=out.board[j][0]+su}
+  // actions, in the order they happened, tagged with the street they were typed under
+  const who=w=>/^(i|i'm|im|me|hero|you)$/.test(w)?'You':(pmap(w)||'Villain');
+  const VERB='folds?|folded|calls?|called|checks?|checked|bets?|betting|raises?|raised|re-?raises?|3-?bets?|4-?bets?|shoves?|shoved|jams?|jammed|goes all.?in|went all.?in|all.?in|limps?|limped|opens?|opened';
+  const norm=v=>/^fold/.test(v)?'fold':/^call/.test(v)?'call':/^check/.test(v)?'check':/^(bet)/.test(v)?'bet':/^(re-?raise|raise|3-?bet|4-?bet)/.test(v)?'raise':/^(shove|jam|go|went|all)/.test(v)?'all-in':/^limp/.test(v)?'limp':'open';
+  const actRe=new RegExp(`\\b(i|i'm|im|me|hero|you|someone|somebody|he|she|they|villain|opp(?:onent)?|guy|player|${PW})\\b\\s+(?:then\\s+|just\\s+|also\\s+)?(${VERB})\\b(?:\\s+(?:to|for|of|it|pot|out)?\\s*)?(?:\\$?\\s*(\\d+(?:\\.\\d+)?))?`,'g');
+  const clauses=t.split(/[.;]|,(?=\s*(?:then|and then|flop|turn|river))/);let off=0;const acts=[];
+  for(const cl of t.split(/(?<=[.;])/)){
+    // "A when B" / "A after B": B happened first
+    const parts=cl.split(/\b(?:when|after|once)\b/);const order=parts.length==2?[parts[1],parts[0]]:parts;
+    for(const part of order){let am;const base=t.indexOf(part,off);actRe.lastIndex=0;
+      while((am=actRe.exec(part))){const pos=base+am.index;let street='Preflop';for(const [n,ix] of streetAt)if(ix<=pos)street=n[0].toUpperCase()+n.slice(1);
+        acts.push({street,who:who(am[1].trim()),act:norm(am[2]),amt:am[3]?+am[3]:null})}}
+    off+=cl.length}
+  out.acts=acts;
+  if((m=t.match(new RegExp(`\\b(two|three|2|3)\\s+(${SUITW})\\b`)))){out.notes.push(`${m[1]} ${m[2]} on the board`)}
+  if(/\brainbow\b/.test(t))out.notes.push('Rainbow flop');
+  // result
+  if((m=t.match(/\b(?:won|win|wins|up|scooped|took down)\s+(?:a\s+)?(?:pot of\s+)?\$?\s*(\d+(?:\.\d+)?)/)))out.net=+m[1];
+  else if((m=t.match(/\b(?:lost|lose|loses|down)\s+\$?\s*(\d+(?:\.\d+)?)/)))out.net=-m[1];
+  // fill unknown streets before the last one seen
+  const bl=out.boardSeen;out.boardCards=out.board.slice(0,bl).map(c=>c||'xx');
+  if(bl&&!out.found.includes('flop'))out.found.push('flop');
+  return out}
+const upC=c=>(c[0]=='x'?'x':c[0].toUpperCase())+c[1];
+const V3={fold:'folds',call:'calls',check:'checks',bet:'bets',raise:'raises','all-in':'goes all-in',limp:'limps',open:'opens'};
+function actLine(a,cur){return `${a.who} ${a.who=='You'?a.act:V3[a.act]||a.act}${a.amt!=null?' '+cur+a.amt:''}`}
+function typedSummary(r,cur){const by={};r.acts.forEach(a=>(by[a.street]=by[a.street]||[]).push(actLine(a,cur)));return Object.entries(by).map(([k,v])=>`${k}: ${v.join(', ')}`)}
+function typedPreview(){
+  const raw=ui.typed||'';if(!raw.trim())return `<p class="muted" style="margin:0">As you type, what the app understood shows up here. Nothing leaves your phone.</p>`;
+  const r=parseHandText(raw),cur=DB.settings.cur||'$',G=r.game||DB.settings.game,nc=GAMES[G].cards;
+  const row=(k,v)=>`<div class="tp-row"><span>${k}</span><div>${v}</div></div>`;
+  let h='';
+  h+=row('Your cards',r.hero.length?cards(r.hero.map(upC),'sm'):'<em>not found</em>');
+  h+=row('Board',r.boardCards.length?cards(r.boardCards.map(upC),'sm'):'<em>none</em>');
+  if(r.game&&r.game!='NLHE')h+=row('Game',esc(gShort(r.game)));
+  if(r.pos)h+=row('Your seat',r.pos);
+  if(r.n||r.inHand)h+=row('Players',`${r.n?r.n+'-handed table':''}${r.n&&r.inHand?' · ':''}${r.inHand?r.inHand+' in the hand':''}`);
+  if(r.bb)h+=row('Stakes',`${cur}${r.sb}/${cur}${r.bb}`);
+  const sm=typedSummary(r,cur);if(sm.length)h+=row('Action',sm.map(esc).join('<br>'));
+  if(r.net!=null)h+=row('Result',`<b class="${r.net>=0?'pos':'neg'}">${money({cur},r.net,true)}</b>`);
+  if(r.notes.length)h+=row('Also',r.notes.map(esc).join(' · '));
+  return h}
+function rType(){
+  let html=header('Type a hand','Write it how you would say it',`<button class="icon-btn" data-a="go" data-v="list" aria-label="Back">${I.back}</button>`);
+  html+=`<div class="sec"><textarea id="f-typed" class="typed" placeholder="e.g. I had K9 of spades on the button, flop QJ2, J2 are spades, river 6, 3 players, I fold when someone bets 90" autocomplete="off" autocapitalize="sentences">${esc(ui.typed||'')}</textarea>
+    <p class="pad-tip">Cards like <b>AKs</b>, <b>Ks 9s</b>, <b>K9 of spades</b> · streets with <b>flop</b>, <b>turn</b>, <b>river</b> · suits like <b>J2 are spades</b> · seats like <b>on the button</b> · stakes like <b>1/3</b> · <b>won 120</b> or <b>lost 80</b>.</p></div>`;
+  html+=`<div class="sec"><div class="lbl">What the app picked up</div><div class="tp-card" id="tp-prev">${typedPreview()}</div></div>`;
+  app.innerHTML=html;
+  setDock(`<button class="big primary" data-a="typed-use" ${(ui.typed||'').trim()?'':'disabled'}>Review &amp; fix →</button><p class="dock-note">Opens it filled in. Anything it missed you can tap to fix.</p>`);
+}
+function handFromText(raw){
+  const r=parseHandText(raw),h=newHand(),cur=h.cur||DB.settings.cur||'$';
+  if(r.game)h.game=r.game;
+  if(r.n)h.n=r.n;else if(r.inHand&&r.inHand>h.n)h.n=r.inHand;
+  if(r.pos){if(!POS[h.n].includes(r.pos)&&r.pos=='MP')h.n=10;if(POS[h.n].includes(r.pos))h.heroPos=r.pos}
+  if(r.bb){h.sb=r.sb;h.bb=r.bb}
+  const nc=GAMES[h.game].cards;h.hero=r.hero.slice(0,nc).map(upC);h.board=r.boardCards.slice(0,5).map(upC);
+  if(r.net!=null){h.net=String(r.net);h._sign=r.net<0?'-':'+'}
+  const sm=typedSummary(r,cur);
+  h.notes=raw.trim()+(sm.length||r.notes.length||r.inHand?'\n\nRead from text:\n'+[...(r.inHand?[r.inHand+' players in the hand']:[]),...sm,...r.notes].join('\n'):'');
+  autoFill(h);return h}
 function rQuick(){
   const h=D,G=GAMES[h.game],dbl=isDbl(h);
   if(ui.qf=='board2'&&!dbl)ui.qf='board';
@@ -1307,6 +1435,8 @@ const A={
   'clear-f':()=>{ui.f={tag:'All',game:'',pos:'',stakes:'',venue:'',status:''};document.getElementById('modal').hidden=true;render()},
   new:()=>startHand(false),
   quick:()=>startHand(true),
+  typehand:()=>{view='type';render();scrollTo(0,0);setTimeout(()=>{const t=document.getElementById('f-typed');if(t)t.focus()},50)},
+  'typed-use':()=>{const raw=ui.typed||'';if(!raw.trim())return;D=handFromText(raw);ui.editing=null;ui.sel={};ui.qf='hero';ui.typed='';view='quick';persistDraft();render();scrollTo(0,0);toast('Filled in · check it over')},
   qf:v=>{ui.qf=v;ui.sel={};render()},
   qsign:v=>{D._sign=v;const a=Math.abs(num(D.net));D.net=D.net===''?'':String(v=='-'?-a:a);persistDraft();render()},
   netsign:()=>{if(D.net===''||D.net==null){const st=settle(D,sim(D));D.net=st.net==null?'':String(-st.net)}else D.net=String(-num(D.net));persistDraft();rFinish()},
@@ -1449,6 +1579,7 @@ function sessForm(s,title,okAct){
   </div>${co?'</details>':''}<div class="row" style="margin-top:14px">${s.id&&DB.sessions.some(x=>x.id==s.id)?`<button class="big ghost danger" data-a="delsess" data-v="${s.id}">${ui.confirmDelS?'Tap again':'Delete'}</button>`:`<button class="big ghost" data-a="modal-close">Cancel</button>`}<button class="big primary" data-a="${okAct}" data-v="${s.id||''}">${co?'Save session':'Save'}</button></div>`);
   if(co){const el=document.getElementById('s-cashout');if(el){el.focus();el.select&&el.select()}}
 }
+document.addEventListener('input',e=>{if(e.target.id!='f-typed')return;ui.typed=e.target.value;const pv=document.getElementById('tp-prev');if(pv)pv.innerHTML=typedPreview();const b=document.querySelector('[data-a=typed-use]');if(b)b.disabled=!ui.typed.trim()});
 document.addEventListener('input',e=>{const t=e.target;if(t.id=='s-buyin')delete t.dataset.auto;if(t.id=='s-bb'){const b=document.getElementById('s-buyin');if(b&&b.dataset.auto){const v=num(t.value);b.value=v?String(Math.round(v*100*100)/100):''}}});
 document.addEventListener('input',e=>{if(e.target.id!='s-cashout'||!e.target.dataset.buyin&&e.target.dataset.buyin!=='0')return;const o=document.getElementById('s-cashnet');if(!o)return;const bi=+e.target.dataset.buyin,v=e.target.value.trim(),cur=DB.settings.cur||'$';if(v===''){o.textContent=bi?'Bought in '+money({cur},bi):'';o.className='cash-net';return}const n=num(v)-bi;o.textContent=(n>=0?'Up ':'Down ')+money({cur},Math.abs(n))+' for the session';o.className='cash-net '+(n>=0?'pos':'neg')});
 function readSessForm(base){
