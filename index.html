@@ -449,6 +449,11 @@ summary::after{font-weight:700;color:var(--ink)}
 .tstick{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--hh,62px));z-index:4;background:var(--bg);margin-top:-10px;padding:6px 0 4px;border-bottom:1.5px solid var(--line-2)}
 .tstick .hint{margin-bottom:0}
 .setup-table{margin-top:14px}
+.bedit{padding:3px;border-radius:8px;position:relative;z-index:2}
+.bedit:active{background:rgba(255,255,255,.15)}
+.hc-edit{padding:2px;border-radius:8px}
+.hc-edit:active{background:rgba(255,255,255,.15)}
+.slot.repl .cd{outline:3px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:380px){.seat{width:50px}.seat .p{font-size:12.5px}.rk{font-size:19px}}
 </style>
@@ -773,7 +778,18 @@ const I={
 };
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,1800)}
 function setDock(html){if(!html){dock.hidden=true;dockIn.innerHTML='';document.body.style.paddingBottom='0';return}dock.hidden=false;dockIn.innerHTML=html;requestAnimationFrame(()=>document.body.style.paddingBottom=(dock.offsetHeight+12)+'px')}
-function persistDraft(){DB.draft=D?{hand:D,editing:ui.editing||null,view}:null;save()}
+function autoFill(h){
+  if(!h)return [];const arrs=[h.hero,h.board,h.board2||[],...Object.values(h.shown||{})],filled=[];let changed=true;
+  while(changed){changed=false;const all=arrs.flat(),known=all.filter(full);
+    for(const r of RANKS){const open=[];arrs.forEach(a=>a.forEach((c,i)=>{if(c==r+'x')open.push([a,i])}));
+      if(open.length!=1)continue;const left=SUITS.filter(x=>!known.includes(r+x));
+      if(left.length==1){const [a,i]=open[0];a[i]=r+left[0];filled.push(a[i]);changed=true}}
+    if(changed)continue;
+    for(const x of SUITS){const open=[];arrs.forEach(a=>a.forEach((c,i)=>{if(c=='x'+x)open.push([a,i])}));
+      if(open.length!=1)continue;const left=RANKS.filter(r=>!known.includes(r+x));
+      if(left.length==1){const [a,i]=open[0];a[i]=left[0]+x;filled.push(a[i]);changed=true}}}
+  return filled}
+function persistDraft(){{const f=autoFill(D);if(f.length)setTimeout(()=>toast('Filled in '+f.map(c=>(c[0]=='T'?'10':c[0])+SYM[c[1]]).join(' ')+', the only one left'),0)}DB.draft=D?{hand:D,editing:ui.editing||null,view}:null;save()}
 let D=null; // hand being entered
 
 /* screen wake lock + discreet mode */
@@ -864,22 +880,25 @@ function filtersModal(){
 /* ---- card entry ---- */
 function padHTML(target,arr,max,title){
   const used=new Set(allUsed(D).filter(c=>!arr.includes(c)));
-  const sel=ui.sel,grid=DB.settings.cardInput=='grid';
-  let s=`<div class="pad"><div class="slots">${Array.from({length:max},(_,i)=>`<button class="slot ${i==arr.length?'next':''}" data-a="unpick" data-v="${i}" aria-label="${arr[i]?'Remove '+arr[i]:'Empty slot'}">${card(arr[i])}</button>`).join('')}<span class="pad-hint">${title||''}<button class="mini" data-a="cardmode">${grid?'Rank + suit':'All cards'}</button></span></div>`;
+  const sel=ui.sel,grid=DB.settings.cardInput=='grid',ri=replIdx(),own=arr.filter((c,i)=>i!==ri),fixed=String(target).startsWith('@board');
+  const isFull=arr.length>=max&&ri<0,del=ri>=0?ri:arr.length-1;
+  let s=`<div class="pad"><div class="slots">${Array.from({length:max},(_,i)=>`<button class="slot ${(ri>=0?i==ri:i==arr.length)?'next':''} ${i==ri?'repl':''}" data-a="slot" data-v="${i}" aria-label="${arr[i]?'Change '+arr[i]:'Empty slot'}">${card(arr[i])}</button>`).join('')}<span class="pad-hint">${title||''}<button class="mini" data-a="cardmode">${grid?'Rank + suit':'All cards'}</button></span></div>`;
   if(grid){
-    s+=`<div class="cgrid">${SUITS.map(x=>RANKS.map(r=>{const c=r+x,u=used.has(c)||arr.includes(c);return `<button class="cg ${x}" data-a="cardtap" data-v="${c}" ${u||arr.length>=max?'disabled':''} aria-label="${c}">${r=='T'?'10':r}</button>`}).join('')).join('')}</div>`;
-    s+=`<div class="cgrid" style="margin-top:3px">${RANKS.map(r=>`<button class="cg u" data-a="cardtap" data-v="${r}x" ${arr.length>=max?'disabled':''} aria-label="${r} any suit">${r=='T'?'10':r}</button>`).join('')}</div>`;
-    s+=`<div class="suits" style="margin-top:6px">${SUITS.map(x=>`<button class="st ${x}" style="height:40px;font-size:18px" data-a="cardtap" data-v="x${x}" ${arr.length>=max?'disabled':''} aria-label="Unknown ${x}">?${SYM[x]}</button>`).join('')}<button class="st u" style="height:40px;font-size:18px" data-a="cardtap" data-v="xx" ${arr.length>=max?'disabled':''}>??</button></div>`;
-    s+=`<div class="row" style="margin-top:6px"><button class="mini wide" data-a="unpick" data-v="${arr.length-1}" ${arr.length?'':'disabled'}>⌫ Remove last card</button>${arr.length<max?`<button class="mini wide" data-a="skip-cards">Skip · leave unknown</button>`:''}</div></div>`;
+    s+=`<div class="cgrid">${SUITS.map(x=>RANKS.map(r=>{const c=r+x,u=used.has(c)||own.includes(c);return `<button class="cg ${x}" data-a="cardtap" data-v="${c}" ${u||isFull?'disabled':''} aria-label="${c}">${r=='T'?'10':r}</button>`}).join('')).join('')}</div>`;
+    s+=`<div class="cgrid" style="margin-top:3px">${RANKS.map(r=>`<button class="cg u" data-a="cardtap" data-v="${r}x" ${isFull?'disabled':''} aria-label="${r} any suit">${r=='T'?'10':r}</button>`).join('')}</div>`;
+    s+=`<div class="suits" style="margin-top:6px">${SUITS.map(x=>`<button class="st ${x}" style="height:40px;font-size:18px" data-a="cardtap" data-v="x${x}" ${isFull?'disabled':''} aria-label="Unknown ${x}">?${SYM[x]}</button>`).join('')}<button class="st u" style="height:40px;font-size:18px" data-a="cardtap" data-v="xx" ${isFull?'disabled':''}>??</button></div>`;
+    s+=fixed?`</div>`:`<div class="row" style="margin-top:6px"><button class="mini wide" data-a="unpick" data-v="${del}" ${arr.length?'':'disabled'}>⌫ ${ri>=0?'Remove this card':'Remove last card'}</button>${arr.length<max?`<button class="mini wide" data-a="skip-cards">Skip · leave unknown</button>`:''}</div></div>`;
     return s;
   }
-  s+=`<div class="ranks">${RANKS.map(r=>`<button class="rk ${sel.r==r?'on':''}" data-a="rank" data-v="${r}" ${sel.s&&sel.s!='x'&&(used.has(r+sel.s)||arr.includes(r+sel.s))?'disabled':''}>${r=='T'?'10':r}</button>`).join('')}<button class="rk unk ${sel.r=='x'?'on':''}" data-a="rank" data-v="x" aria-label="Unknown rank">?</button><button class="rk" data-a="unpick" data-v="${arr.length-1}" ${arr.length?'':'disabled'} aria-label="Delete last card">⌫</button></div>`;
-  s+=`<div class="suits">${SUITS.map(x=>`<button class="st ${x} ${sel.s==x?'on':''}" data-a="suit" data-v="${x}" ${sel.r&&sel.r!='x'&&(used.has(sel.r+x)||arr.includes(sel.r+x))?'disabled':''} aria-label="${({s:'spades',h:'hearts',d:'diamonds',c:'clubs'})[x]}">${SYM[x]}</button>`).join('')}<button class="st u ${sel.s=='x'?'on':''}" data-a="suit" data-v="x" aria-label="Unknown suit">?</button></div>`;
-  s+=`<p class="pad-tip">Don't know it all? Tap a rank then <b>?</b> for rank only, <b>?</b> then a suit for suit only.${arr.length<max?` <button class="mini" data-a="skip-cards">Skip · leave unknown</button>`:''}</p></div>`;
+  s+=`<div class="ranks">${RANKS.map(r=>`<button class="rk ${sel.r==r?'on':''}" data-a="rank" data-v="${r}" ${sel.s&&sel.s!='x'&&(used.has(r+sel.s)||own.includes(r+sel.s))?'disabled':''}>${r=='T'?'10':r}</button>`).join('')}<button class="rk unk ${sel.r=='x'?'on':''}" data-a="rank" data-v="x" aria-label="Unknown rank">?</button><button class="rk" data-a="unpick" data-v="${del}" ${arr.length&&!fixed?'':'disabled'} aria-label="Delete card">⌫</button></div>`;
+  s+=`<div class="suits">${SUITS.map(x=>`<button class="st ${x} ${sel.s==x?'on':''}" data-a="suit" data-v="${x}" ${sel.r&&sel.r!='x'&&(used.has(sel.r+x)||own.includes(sel.r+x))?'disabled':''} aria-label="${({s:'spades',h:'hearts',d:'diamonds',c:'clubs'})[x]}">${SYM[x]}</button>`).join('')}<button class="st u ${sel.s=='x'?'on':''}" data-a="suit" data-v="x" aria-label="Unknown suit">?</button></div>`;
+  s+=`<p class="pad-tip">${ri>=0?'Pick the new card for the highlighted slot. ':(arr.length?'Tap a card above to change it. ':'')}Don't know it all? Tap a rank then <b>?</b> for rank only, <b>?</b> then a suit for suit only.${arr.length<max&&!fixed?` <button class="mini" data-a="skip-cards">Skip · leave unknown</button>`:''}</p></div>`;
   return s;
 }
 function allUsed(h){return [...h.hero,...h.board,...(h.board2||[]),...Object.values(h.shown||{}).flat()].filter(full)}
-function pickArr(){const t=ui.pick;if(!t)return null;if(t.target=='hero'||t.target=='@hero')return D.hero;if(t.target=='board')return D.board;if(t.target=='board2')return b2(D);return D.shown[t.target]||(D.shown[t.target]=[])}
+function pickArr(){const t=ui.pick;if(!t)return null;if(t.target=='hero'||t.target=='@hero')return D.hero;if(t.target=='board'||t.target=='@board')return D.board;if(t.target=='board2'||t.target=='@board2')return b2(D);return D.shown[t.target]||(D.shown[t.target]=[])}
+function replIdx(){const r=ui.repl;return r&&ui.pick&&r.t===ui.pick.target?r.i:-1}
+const okCard=c=>!allUsed(D).includes(c)||c===(pickArr()||[])[replIdx()];
 const inModal=()=>ui.pick&&!['hero','board','board2'].includes(ui.pick.target);
 
 /* ---- setup ---- */
@@ -950,7 +969,7 @@ function tableHTML(h,S,live,compact,hold,seatAct){
     s+=`<button class="${cls}" style="left:${x}%;top:${y}%" data-a="${seatAct||'seat'}" data-v="${p}" ${hold?'data-hold="1"':''} aria-label="${p}">${p=='BTN'?'<span class="btn-d">D</span>':''}${(h.n==2?p=='BTN':p=='SB')?'<span class="btn-b sbm">SB</span>':''}${p=='BB'?'<span class="btn-b bbm">BB</span>':''}<span class="p">${p===h.heroPos?'YOU':p}</span><span class="k">${pl.allin?'ALL-IN':money(h,rem)}</span></button>`;
     if(pl.sInv>0&&S.street<4){const bx=50+(x-50)*.55,by=50+(y-50)*.5;s+=`<span class="bet" style="left:${bx}%;top:${by}%">${money(h,pl.sInv)}</span>`}
   });
-  s+=`<div class="center"><span class="pot">Pot <b>${money(h,pot(S))}</b></span><span class="xs">${h.board.length?cards(h.board):''}</span>${isDbl(h)&&b2(h).length?`<span class="xs">${cards(b2(h))}</span>`:''}</div></div>`;
+  s+=`<div class="center"><span class="pot">Pot <b>${money(h,pot(S))}</b></span>${h.board.length?(hold?`<button class="xs bedit" data-a="editcards" data-v="board" aria-label="Edit board">${cards(h.board)}</button>`:`<span class="xs">${cards(h.board)}</span>`):''}${isDbl(h)&&b2(h).length?(hold?`<button class="xs bedit" data-a="editcards" data-v="board2" aria-label="Edit board 2">${cards(b2(h))}</button>`:`<span class="xs">${cards(b2(h))}</span>`):''}</div></div>`;
   return s;
 }
 function logHTML(h,S){
@@ -970,7 +989,7 @@ function unitBtn(){return `<button class="unit" data-a="unit" aria-label="Switch
 function rAction(){
   const h=D,S=sim(h),ph=phaseOf(h,S),compact=ph=='board'||ui.sizing;
   let html=header(`${h.heroPos||'Hand'}`,`${gShort(h.game)} ${moneyC(h,h.sb)}/${moneyC(h,h.bb)} · ${h.n}-max`,`<button class="icon-btn" data-a="back-setup" aria-label="Back to setup">${I.back}</button>`,
-    `<span class="sm">${heroCards(h)}</span>${unitBtn()}<button class="icon-btn" data-a="undo" ${canUndo()?'':'disabled'} aria-label="Undo">${I.undo}</button>`);
+    `<button class="sm hc hc-edit" data-a="editcards" data-v="hero" aria-label="Edit your cards">${cards(h.hero.length?h.hero:Array(Math.min(GAMES[h.game].cards,2)).fill(null))}</button>${unitBtn()}<button class="icon-btn" data-a="undo" ${canUndo()?'':'disabled'} aria-label="Undo">${I.undo}</button>`);
   html+=`<div class="tstick">${tableHTML(h,S,ph=='act',compact,true)}${ph=='act'&&!compact?`<p class="hint">Tap a seat to fold around to it · hold a seat to edit its stack</p>`:''}</div>`;
   html+=logHTML(h,S);
   app.innerHTML=html;
@@ -1029,7 +1048,7 @@ function rFinish(){
   const h=D,S=sim(h),st=settle(h,S);
   const live=alive(S),sd=S.done!=='won';
   let html=header('Wrap up',`${h.heroPos||'?'} · pot ${money(h,st.total)}${st.rake?' · rake '+money(h,st.rake):''}`,`<button class="icon-btn" data-a="back-action" aria-label="Back to actions">${I.back}</button>`);
-  const brds=h.board.length?`<div class="sec wu-board">${cards(h.board,'sm')}${isDbl(h)&&b2(h).length?cards(b2(h),'sm'):''}</div>`:'';
+  const brds=h.board.length?`<div class="sec wu-board"><button class="bedit" data-a="editcards" data-v="board" aria-label="Edit board">${cards(h.board,'sm')}</button>${isDbl(h)&&b2(h).length?`<button class="bedit" data-a="editcards" data-v="board2" aria-label="Edit board 2">${cards(b2(h),'sm')}</button>`:''}</div>`:'';
   const auto=sd?autoWinners(h,S):null;
   if(auto&&!h.wManual){h.winners=auto[0];if(isDbl(h))h.winners2=auto[1];persistDraft()}
   const st2=settle(h,S);if(auto&&!h.wManual){st.net=st2.net;st.Ws=st2.Ws}
@@ -1132,10 +1151,10 @@ function rSettings(){
 
 /* ============ modal ============ */
 function openModal(html){document.getElementById('sheet').innerHTML=html;document.getElementById('modal').hidden=false}
-function closeModal(){document.getElementById('modal').hidden=true;if(inModal()){ui.pick=null;ui.sel={}}render()}
+function closeModal(){document.getElementById('modal').hidden=true;ui.repl=null;if(inModal()){ui.pick=null;ui.sel={}}render()}
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id=='modal')closeModal()});
-function showCardsModal(p){ui.pick={target:p===D.heroPos?'@hero':p,max:GAMES[D.game].cards};ui.sel={};renderShowModal()}
-function renderShowModal(){const p=ui.pick.target;openModal(`<h3>${p=='@hero'?'Your cards':p+' showed'}</h3>${padHTML(p,pickArr(),ui.pick.max,'')}<div class="row" style="margin-top:10px"><button class="big ghost" data-a="show-clear">Clear</button><button class="big primary" data-a="modal-done">Done</button></div>`)}
+function showCardsModal(p){ui.repl=null;ui.pick={target:p===D.heroPos?'@hero':p,max:GAMES[D.game].cards};ui.sel={};renderShowModal()}
+function renderShowModal(){const p=ui.pick.target,bd=p.startsWith('@board');openModal(`<h3>${p=='@hero'?'Your cards':p=='@board'?(isDbl(D)?'Board 1':'Board'):p=='@board2'?'Board 2':p+' showed'}</h3>${bd?'<p class="muted" style="margin:0 0 8px">Tap a board card, then pick what it should be.</p>':''}${padHTML(p,pickArr(),ui.pick.max,'')}<div class="row" style="margin-top:10px">${bd?'':'<button class="big ghost" data-a="show-clear">Clear</button>'}<button class="big primary" data-a="modal-done">Done</button></div>`)}
 function stackModal(p){
   const h=D,v=p===h.heroPos?h.heroStack:stackOf(h,p);
   openModal(`<h3>Starting stack · ${p===h.heroPos?'You':p}</h3><p class="muted">Stack at the start of the hand, in ${h.cur||'$'}.</p><input id="stackin" inputmode="decimal" value="${v}"><div class="row" style="margin-top:10px"><button class="big ghost" data-a="modal-close">Cancel</button><button class="big primary" data-a="stack-ok" data-v="${p}">Save</button></div>`);
@@ -1153,7 +1172,10 @@ function autoTo(target){
   while(guard++<20){const S=sim(D);if(phaseOf(D,S)!='act'||!S.actor||S.actor===target)return;const x=S.P[S.actor];D.actions.push({p:S.actor,t:S.curBet>x.sInv?'f':'x'})}
 }
 function addCard(c){
-  const arr=pickArr();if(!arr||arr.length>=ui.pick.max)return;
+  const arr=pickArr();if(!arr)return;
+  const ri=replIdx();
+  if(ri>=0){if(view=='action'&&!inModal())snap();arr[ri]=c;ui.repl=null;ui.sel={};persistDraft();return inModal()?renderShowModal():render()}
+  if(arr.length>=ui.pick.max)return;
   if(view=='action'&&!inModal())snap();
   arr.push(c);ui.sel={};persistDraft();
   if(inModal()){if(arr.length>=ui.pick.max){document.getElementById('modal').hidden=true;ui.pick=null;return render()}return renderShowModal()}
@@ -1177,12 +1199,16 @@ const A={
   game:v=>{D.game=v;D.hero=D.hero.slice(0,GAMES[v].cards);if(!isDbl(D))D.board2=[];persistDraft();render()},
   n:v=>{D.n=+v;if(!POS[D.n].includes(D.heroPos))D.heroPos=null;D.actions=[];persistDraft();render()},
   hpos:v=>{D.heroPos=v;D.actions=[];persistDraft();render()},
-  rank:v=>{if(v=='x'&&ui.sel.s=='x')return addCard('xx');ui.sel.r=v;if(ui.sel.s){const c=v+ui.sel.s;if(!allUsed(D).includes(c))return addCard(c);ui.sel.s=null}rerenderPad()},
-  suit:v=>{if(ui.sel.r){const c=ui.sel.r+v;if(!allUsed(D).includes(c))return addCard(c)}ui.sel.s=v;rerenderPad()},
-  cardtap:v=>{if(!allUsed(D).includes(v))addCard(v)},
+  rank:v=>{if(v=='x'&&ui.sel.s=='x')return addCard('xx');ui.sel.r=v;if(ui.sel.s){const c=v+ui.sel.s;if(okCard(c))return addCard(c);ui.sel.s=null}rerenderPad()},
+  suit:v=>{if(ui.sel.r){const c=ui.sel.r+v;if(okCard(c))return addCard(c)}ui.sel.s=v;rerenderPad()},
+  cardtap:v=>{if(okCard(v))addCard(v)},
+  slot:v=>{const arr=pickArr(),i=+v;if(!arr)return;ui.repl=i<arr.length?{t:ui.pick.target,i}:null;ui.sel={};rerenderPad()},
+  editcards:(v,el)=>{if(DB.settings.discreet&&v=='hero'&&!el.classList.contains('peek')){el.classList.add('peek');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('peek'),2500);return}
+    const arr=v=='hero'?D.hero:v=='board'?D.board:b2(D);if(v!='hero'&&!arr.length)return;
+    ui.pick={target:'@'+v,max:v=='hero'?GAMES[D.game].cards:arr.length};ui.sel={};ui.repl=v=='hero'?null:{t:'@'+v,i:arr.length-1};renderShowModal()},
   'skip-cards':()=>{const arr=pickArr();if(!arr)return;if(view=='action')snap();while(arr.length<ui.pick.max)arr.push('xx');ui.sel={};persistDraft();render()},
   cardmode:()=>{DB.settings.cardInput=DB.settings.cardInput=='grid'?'pad':'grid';ui.sel={};save();rerenderPad()},
-  unpick:v=>{const arr=pickArr();const i=+v;if(arr&&i>=0&&i<arr.length){if(view=='action'&&!inModal())snap();arr.splice(i,1);ui.sel={};persistDraft();if(inModal())return renderShowModal();render()}},
+  unpick:v=>{const arr=pickArr();const i=+v;ui.repl=null;if(arr&&i>=0&&i<arr.length){if(view=='action'&&!inModal())snap();arr.splice(i,1);ui.sel={};persistDraft();if(inModal())return renderShowModal();render()}},
   start:()=>{view='action';ui.sizing=false;persistDraft();render();scrollTo(0,0)},
   'back-setup':()=>{view='setup';persistDraft();render();scrollTo(0,0)},
   act:v=>{const S=sim(D);if(!S.actor)return;pushAct({p:S.actor,t:v});render()},
