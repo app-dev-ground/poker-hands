@@ -696,7 +696,7 @@ function canUndo(){return !!(D&&((D._u&&D._u.length)||D.actions.length||D.board.
 /* ============ render ============ */
 function render(){
   applyDiscreet();
-  ({pl:rPL,list:rList,setup:rSetup,action:rAction,finish:rFinish,detail:rDetail,settings:rSettings,quick:rQuick,replay:rReplay}[view]||rList)();
+  ({pl:rPL,list:rList,setup:rSetup,action:rAction,finish:rFinish,detail:rDetail,solve:window.rSolve||rList,settings:rSettings,quick:rQuick,replay:rReplay}[view]||rList)();
   wake(ENTRY.has(view));
 }
 function header(title,sub,left,right){return `<header class="top">${left||''}<h1>${title}${sub?`<small>${sub}</small>`:''}</h1>${right||''}</header>`}
@@ -966,6 +966,7 @@ function rDetail(){
   if(h.notes)html+=`<div class="sec"><div class="lbl">Notes</div><div class="notes">${esc(h.notes)}</div></div>`;
   html+=`<div class="sec"><div class="lbl">Export <span>paste into GTO Wizard, a tracker, or your notes</span></div><div class="btn-line">
     <button class="list-btn" data-a="copy-hh"><span>Copy hand history<small>PokerStars text format, for GTO Wizard / trackers</small></span>${I.copy}</button>
+    ${window.rSolve&&h.board.filter(Boolean).length>=3?`<button class="list-btn" data-a="solve" data-v="${h.id}"><span>Solve this spot<small>GTO strategy for both ranges, right on your phone</small></span>${I.next}</button>`:''}
     <button class="list-btn" data-a="copy-spot"><span>Copy solver spot<small>Pot, effective stacks, board & line for PioSOLVER / GTO+</small></span>${I.copy}</button>
     <button class="list-btn" data-a="dup"><span>Use as template<small>Start a new hand with this table & stakes</small></span>${I.next}</button>
     <button class="list-btn danger" data-a="del"><span>${ui.confirmDel?'Tap again to delete for good':'Delete hand'}</span></button>
@@ -1286,3 +1287,5 @@ document.addEventListener('input',e=>{
 if(DB.draft&&DB.draft.hand&&!DB.draft.hand.heroPos&&!DB.draft.hand.hero.length)DB.draft=null;
 render();
 </script>
+<script src="solver/engine.js"></script>
+<script src="solver/ui.js"></script>
