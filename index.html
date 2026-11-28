@@ -448,6 +448,7 @@ summary::after{font-weight:700;color:var(--ink)}
 /* table stays pinned under the header while logging the action */
 .tstick{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--hh,62px));z-index:4;background:var(--bg);margin-top:-10px;padding:6px 0 4px;border-bottom:1.5px solid var(--line-2)}
 .tstick .hint{margin-bottom:0}
+.setup-table{margin-top:14px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:380px){.seat{width:50px}.seat .p{font-size:12.5px}.rk{font-size:19px}}
 </style>
@@ -887,6 +888,7 @@ function tableTop(h){
   html+=`<div class="sec"><div class="lbl">Players at the table</div><div class="grid-btns g9">${[2,3,4,5,6,7,8,9,10].map(n=>`<button class="gb ${h.n==n?'on':''}" data-a="n" data-v="${n}">${n}</button>`).join('')}</div></div>`;
   const P=POS[h.n];
   html+=`<div class="sec"><div class="lbl">Your position</div><div class="grid-btns" style="grid-template-columns:repeat(${P.length<=5?P.length:Math.ceil(P.length/2)},1fr)">${P.map(p=>`<button class="gb sm ${h.heroPos==p?'on':''}" data-a="hpos" data-v="${p}">${p}</button>`).join('')}</div></div>`;
+  html+=`<div class="sec setup-table">${tableHTML(h,sim(h),false,true,true,'hpos')}<p class="hint">Tap a seat to sit there · hold a seat to edit its stack</p></div>`;
   return html;
 }
 function stakesBox(h){
@@ -939,13 +941,13 @@ function tagsHTML(h){return `<div class="sec"><div class="lbl">Why log this hand
 
 /* ---- table ---- */
 function seatXY(i,n){const a=Math.PI/2+i*2*Math.PI/n;return [50+44*Math.cos(a),50+41*Math.sin(a)]}
-function tableHTML(h,S,live,compact,hold){
+function tableHTML(h,S,live,compact,hold,seatAct){
   const cw=clockwise(h.n),hi=Math.max(0,cw.indexOf(h.heroPos)),rot=cw.slice(hi).concat(cw.slice(0,hi));
   let s=`<div class="felt-wrap ${compact?'compact':''}"><div class="felt"></div>`;
   rot.forEach((p,i)=>{
     const [x,y]=seatXY(i,h.n),pl=S.P[p],rem=S.rem(pl);
     const cls=['seat',p===h.heroPos?'hero':'',pl.folded?'folded':'',live&&S.actor===p?'actor':'',pl.allin?'allin':''].join(' ');
-    s+=`<button class="${cls}" style="left:${x}%;top:${y}%" data-a="seat" data-v="${p}" ${hold?'data-hold="1"':''} aria-label="${p}">${p=='BTN'?'<span class="btn-d">D</span>':''}${(h.n==2?p=='BTN':p=='SB')?'<span class="btn-b sbm">SB</span>':''}${p=='BB'?'<span class="btn-b bbm">BB</span>':''}<span class="p">${p===h.heroPos?'YOU':p}</span><span class="k">${pl.allin?'ALL-IN':money(h,rem)}</span></button>`;
+    s+=`<button class="${cls}" style="left:${x}%;top:${y}%" data-a="${seatAct||'seat'}" data-v="${p}" ${hold?'data-hold="1"':''} aria-label="${p}">${p=='BTN'?'<span class="btn-d">D</span>':''}${(h.n==2?p=='BTN':p=='SB')?'<span class="btn-b sbm">SB</span>':''}${p=='BB'?'<span class="btn-b bbm">BB</span>':''}<span class="p">${p===h.heroPos?'YOU':p}</span><span class="k">${pl.allin?'ALL-IN':money(h,rem)}</span></button>`;
     if(pl.sInv>0&&S.street<4){const bx=50+(x-50)*.55,by=50+(y-50)*.5;s+=`<span class="bet" style="left:${bx}%;top:${by}%">${money(h,pl.sInv)}</span>`}
   });
   s+=`<div class="center"><span class="pot">Pot <b>${money(h,pot(S))}</b></span><span class="xs">${h.board.length?cards(h.board):''}</span>${isDbl(h)&&b2(h).length?`<span class="xs">${cards(b2(h))}</span>`:''}</div></div>`;
