@@ -445,6 +445,9 @@ summary::after{font-weight:700;color:var(--ink)}
 .btn-b,.btn-d{border-color:var(--edge)}
 .list-btn svg{width:20px;height:20px;flex:none;color:var(--ink)}
 .sec{margin-top:22px}
+/* table stays pinned under the header while logging the action */
+.tstick{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--hh,62px));z-index:4;background:var(--bg);margin-top:-10px;padding:6px 0 4px;border-bottom:1.5px solid var(--line-2)}
+.tstick .hint{margin-bottom:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:380px){.seat{width:50px}.seat .p{font-size:12.5px}.rk{font-size:19px}}
 </style>
@@ -966,8 +969,7 @@ function rAction(){
   const h=D,S=sim(h),ph=phaseOf(h,S),compact=ph=='board'||ui.sizing;
   let html=header(`${h.heroPos||'Hand'}`,`${gShort(h.game)} ${moneyC(h,h.sb)}/${moneyC(h,h.bb)} · ${h.n}-max`,`<button class="icon-btn" data-a="back-setup" aria-label="Back to setup">${I.back}</button>`,
     `<span class="sm">${heroCards(h)}</span>${unitBtn()}<button class="icon-btn" data-a="undo" ${canUndo()?'':'disabled'} aria-label="Undo">${I.undo}</button>`);
-  html+=tableHTML(h,S,ph=='act',compact,true);
-  if(ph=='act'&&!compact)html+=`<p class="hint">Tap a seat to fold around to it · hold a seat to edit its stack</p>`;
+  html+=`<div class="tstick">${tableHTML(h,S,ph=='act',compact,true)}${ph=='act'&&!compact?`<p class="hint">Tap a seat to fold around to it · hold a seat to edit its stack</p>`:''}</div>`;
   html+=logHTML(h,S);
   app.innerHTML=html;
   let d='';
@@ -991,6 +993,7 @@ function rAction(){
       <div class="row"><button class="a-allin" data-a="act" data-v="a">All-in ${money(h,rem+x.sInv)}</button><button class="a-allin" data-a="end-early">End hand here</button></div>`;
   }
   setDock(d);
+  {const t=app.querySelector('.tstick'),hd=app.querySelector('.top');if(t&&hd)t.style.setProperty('--hh',hd.offsetHeight+'px')}
   requestAnimationFrame(()=>{if(compact)window.scrollTo({top:0});else if(ph!='end')window.scrollTo({top:document.body.scrollHeight})});
 }
 function sizeOptions(h,S){
