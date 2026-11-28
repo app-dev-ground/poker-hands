@@ -36,11 +36,14 @@ function openFor(pos) { return P[{ UTG: 'UTG', 'UTG+1': 'UTG', 'UTG+2': 'MP', MP
 
 /* ---------------- state ---------------- */
 let SV = null;
-const sizesDefault = () => ({
-  flop: { oop: { bet: '50', raise: '60', donk: '' }, ip: { bet: '50', raise: '60' } },
-  turn: { oop: { bet: '50', raise: '60', donk: '' }, ip: { bet: '50', raise: '60' } },
-  river: { oop: { bet: '50', raise: '60 100', donk: '50' }, ip: { bet: '50', raise: '60 100' } }
-});
+/* tree presets: Large matches TexasSolver's sample settings; Small fits flop solves in phone memory */
+const side = (bet, raise, donk) => ({ oop: { bet, raise, donk: donk || '' }, ip: { bet, raise } });
+const TREES = {
+  small: { name: 'Small', raiseLimit: 1, sizes: () => ({ flop: side('33', ''), turn: side('66', ''), river: side('75', '', '') }) },
+  medium: { name: 'Medium', raiseLimit: 2, sizes: () => ({ flop: side('50', '60'), turn: side('50', '60'), river: side('50', '60', '50') }) },
+  large: { name: 'Large', raiseLimit: 3, sizes: () => ({ flop: side('50', '60'), turn: side('50', '60'), river: side('50', '60 100', '50') }) }
+};
+const sizesDefault = () => TREES.medium.sizes();
 
 function spotFromHand(h, street) {
   const S = sim(h), G = GAMES[h.game] || GAMES.NLHE;
@@ -74,10 +77,11 @@ function spotFromHand(h, street) {
     board: h.board.filter(Boolean).slice(0, [0, 3, 4, 5][street]).map(cardTxt),
     pot: r1(pot), stack: r1(Math.max(0, eff)),
     oopRange: rangeFor(oop), ipRange: rangeFor(ip),
-    sizes: sizesDefault(), allin: true, raiseLimit: 3, thr: 0.67, accuracy: 0.5, maxIter: 200, iso: true
-  };
+    allin: true, thr: 0.67, accuracy: 0.5, maxIter: 200, iso: true
+  , ...treeCfg(street === 1 && MOBILE ? 'small' : 'medium') };
 }
 const r1 = x => Math.round(x * 10) / 10;
+function treeCfg(k) { return { tree: k, sizes: TREES[k].sizes(), raiseLimit: TREES[k].raiseLimit }; }
 const fmt = x => { const v = Math.round(x * 10) / 10; return (Math.abs(v) >= 100 ? Math.round(v) : v).toString(); };
 
 function open(id) {
@@ -90,7 +94,7 @@ function open(id) {
 function persist() {
   const h = DB.hands.find(x => x.id == SV.hid); if (!h || h.sample) return;
   const c = SV.cfg;
-  h.solver = { v: 1, cfg: { street: c.street, board: c.board, pot: c.pot, stack: c.stack, oopRange: c.oopRange, ipRange: c.ipRange, sizes: c.sizes, allin: c.allin, raiseLimit: c.raiseLimit, thr: c.thr, accuracy: c.accuracy, maxIter: c.maxIter, iso: c.iso } };
+  h.solver = { v: 1, cfg: { street: c.street, board: c.board, pot: c.pot, stack: c.stack, oopRange: c.oopRange, ipRange: c.ipRange, tree: c.tree, sizes: c.sizes, allin: c.allin, raiseLimit: c.raiseLimit, thr: c.thr, accuracy: c.accuracy, maxIter: c.maxIter, iso: c.iso } };
   save();
 }
 
@@ -245,11 +249,12 @@ function setupHTML(h) {
       <div class="chips sv-presets">${PRESETS.map(([n, k]) => `<button class="chip" data-a="sv-preset" data-v="${side}:${k || 'open'}">${n}</button>`).join('')}</div>
       ${pr.errors.length ? `<div class="sv-err">Couldn’t read: ${esc(pr.errors.join(', '))}</div>` : ''}</div>`;
   }
+  s += `<div class="sec"><div class="lbl">Game tree <span>${c.tree === 'custom' ? 'custom bet sizes' : c.tree === 'small' ? 'one bet size, no raises' : c.tree === 'medium' ? 'one size, one raise per street' : 'TexasSolver sample sizes'}</span></div><div class="seg">${Object.keys(TREES).map(k => `<button class="${c.tree === k ? 'on' : ''}" data-a="sv-tree" data-v="${k}">${TREES[k].name}</button>`).join('')}</div></div>`;
   s += `<div class="sec"><details ${SV.sizesOpen ? 'open' : ''} id="svSizes"><summary>Bet sizes <span class="sv-sum">% of pot, separate several with spaces</span></summary>${sizesHTML()}</details></div>`;
   s += `<div class="sec"><details ${SV.advOpen ? 'open' : ''} id="svAdv"><summary>Solver settings</summary><div class="fields" style="margin-top:4px">
     <label>Target accuracy (% of pot)<input data-sv="accuracy" inputmode="decimal" value="${c.accuracy}"></label>
     <label>Max iterations<input data-sv="maxIter" inputmode="numeric" value="${c.maxIter}"></label>
-    <label>Raise cap per street<input data-sv="raiseLimit" inputmode="numeric" value="${c.raiseLimit}"></label>
+    <label>Bets and raises per street<input data-sv="raiseLimit" inputmode="numeric" value="${c.raiseLimit}"></label>
     <label>All-in threshold<input data-sv="thr" inputmode="decimal" value="${c.thr}"></label></div>
     <label class="sv-check"><input type="checkbox" data-sv="allin" ${c.allin ? 'checked' : ''}> Add an all-in option to every bet and raise</label>
     <label class="sv-check"><input type="checkbox" data-sv="iso" ${c.iso !== false ? 'checked' : ''}> Merge suit-identical runouts (faster, same result)</label>
@@ -290,7 +295,7 @@ function paintProg() {
   const p = SV.prog, max = +SV.cfg.maxIter || 200, tgt = +SV.cfg.accuracy || 0.5;
   const pct = SV.stage === 'solving' ? Math.min(100, p.iter / max * 100) : 100;
   const sec = Math.round((p.ms || 0) / 1000);
-  el.innerHTML = `<div class="sv-bar"><i style="width:${pct}%"></i></div><div class="sv-pl"><span>${SV.stage === 'solving' ? (p.iter ? 'Iteration ' + p.iter : 'Building tree…') : 'Solved · ' + p.iter + ' iterations'}</span><span>${p.expl != null ? 'accuracy ' + p.expl.toFixed(2) + '% of pot' + (SV.stage !== 'solving' ? (p.expl <= tgt ? ' ✓' : '') : ' → ' + tgt + '%') : ''}</span><span>${sec >= 60 ? Math.floor(sec / 60) + 'm ' + (sec % 60) + 's' : sec + 's'}</span></div>`;
+  el.innerHTML = `<div class="sv-bar"><i style="width:${pct}%"></i></div><div class="sv-pl"><span>${SV.stage === 'solving' ? (p.iter ? 'Iteration ' + p.iter : 'Building tree…') : 'Solved · ' + p.iter + ' iterations'}</span><span>${p.expl != null ? 'accuracy ' + p.expl.toFixed(2) + '% of pot' + (SV.stage !== 'solving' ? (p.expl <= tgt ? ' ✓' : '') : ' → ' + tgt + '%') : ''}</span><span>${sec >= 60 ? Math.floor(sec / 60) + 'm ' + (sec % 60) + 's' : sec + 's'}${p.threads > 1 ? ' · ' + p.threads + ' threads' : ''}${p.mb ? ' · ' + p.mb + ' MB' : ''}</span></div>`;
 }
 
 /* ---------------- result browser ---------------- */
@@ -388,6 +393,7 @@ function renderRangeModal() {
     ${pr.errors.length ? `<div class="sv-err">Couldn’t read: ${esc(pr.errors.join(', '))}</div>` : ''}
     <div class="row" style="margin-top:10px"><button class="big ghost" data-a="sv-rclear">Clear</button><button class="big primary" data-a="sv-rdone">Done</button></div>`);
 }
+function markCustom() { if (SV.cfg.tree === 'custom') return; SV.cfg.tree = 'custom'; document.querySelectorAll('[data-a="sv-tree"]').forEach(b => b.classList.remove('on')); }
 function setRange(side, txt) { if (side === 'oop') SV.cfg.oopRange = txt; else SV.cfg.ipRange = txt; }
 
 /* ---------------- actions ---------------- */
@@ -418,6 +424,7 @@ Object.assign(A, {
   },
   'sv-rclear': () => { setRange(SV.editing, ''); renderRangeModal(); },
   'sv-rdone': () => { document.getElementById('modal').hidden = true; SV.editing = null; rSolve(); estimateSoon(); },
+  'sv-tree': v => { Object.assign(SV.cfg, treeCfg(v)); rSolve(); estimateSoon(); },
   'sv-solve': () => startSolve(),
   'sv-stop': () => worker().post({ cmd: 'stop' }),
   'sv-go': v => navigate(SV.path.concat([+v])),
@@ -431,12 +438,13 @@ document.addEventListener('input', e => {
   if (view !== 'solve' || !SV) return;
   const t = e.target;
   if (t.id === 'svRangeTxt') { setRange(SV.editing, t.value); return; }
-  if (t.dataset.sz) { const [k, p, f] = t.dataset.sz.split('.'); SV.cfg.sizes[k][p][f] = t.value; estimateSoon(); return; }
+  if (t.dataset.sz) { const [k, p, f] = t.dataset.sz.split('.'); SV.cfg.sizes[k][p][f] = t.value; markCustom(); estimateSoon(); return; }
   const k = t.dataset.sv; if (!k) return;
   const c = SV.cfg;
   if (k === 'board') { c.board = (t.value.replace(/10/g, 'T').match(/[2-9tjqka][cdhs]/gi) || []).map(x => x[0].toUpperCase() + x[1].toLowerCase()).slice(0, 5); const b = t.parentElement.querySelector('.cards'); if (b) b.outerHTML = cards(c.board.length ? c.board : [null, null, null], 'sm'); }
   else if (k === 'allin' || k === 'iso') c[k] = t.checked;
   else c[k] = num(t.value);
+  if (k === 'raiseLimit') markCustom();
   estimateSoon();
 });
 document.addEventListener('change', e => { if (view === 'solve' && SV && e.target.id === 'svRangeTxt') renderRangeModal(); });
