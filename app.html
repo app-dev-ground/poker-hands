@@ -468,6 +468,32 @@ select{padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns=
 .banner:has(button+button) div{flex:1 1 100%}
 .banner:has(button+button) button{flex:1}
 .dock .row>.big.primary{flex:1.35}
+.swipe{position:relative;margin-bottom:12px}
+.swipe .hand{margin-bottom:0;position:relative;z-index:1;touch-action:pan-y;transition:transform .22s cubic-bezier(.22,1,.36,1),box-shadow .1s}
+.swipe-del{position:absolute;top:0;right:0;bottom:0;width:150px;border-radius:16px;background:var(--bad);color:#fff;border:var(--bw) solid var(--edge);display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:4px;padding-right:22px;font-weight:800;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.swipe-del svg{width:22px;height:22px;margin-right:8px}
+.swipe:not(.open):not(.drag) .swipe-del{visibility:hidden}
+.hand.picking{position:relative;padding-left:50px}
+.hand.picking::before{content:"";position:absolute;left:14px;top:50%;width:24px;height:24px;margin-top:-12px;border-radius:50%;border:2.5px solid var(--edge);background:var(--surface)}
+.hand.picked{border-color:var(--bad);box-shadow:4px 4px 0 var(--bad)}
+.hand.picked::before{background:var(--bad) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/15px no-repeat;border-color:var(--bad)}
+.delbtn{background:var(--bad)!important;border-color:var(--bad)!important;color:#fff!important;box-shadow:4px 4px 0 var(--edge)!important}
+.delbtn svg{width:18px;height:18px}
+.selbtn{margin-left:auto}.selbtn+.fbtn{margin-left:0}
+.stats b{white-space:nowrap}
+.stats .txt-btn{flex:none}
+.grp{min-width:0}
+.grp b{white-space:nowrap}
+.grp>span:not(.gr){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grp .gr{white-space:nowrap;flex:none}
+@media (max-width:360px){
+  .stats{gap:10px}.stats b{font-size:21px}
+  .stats .txt-btn{padding:0 10px;font-size:11px;letter-spacing:.06em;height:36px;gap:4px}
+  .stats .txt-btn svg{width:16px}
+  .grp{font-size:12px}.grp b{font-size:16px}
+}
+.toast.has-act{display:flex;align-items:center;gap:14px;padding:8px 8px 8px 18px}
+.toast-act{background:var(--accent);color:#fff;border-radius:999px;height:32px;padding:0 14px;font-weight:800;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
 summary .muted{text-transform:none;letter-spacing:0;font-weight:500;font-size:13px;margin-left:auto;margin-right:12px}
 .big{white-space:nowrap}
 @media (max-width:380px){
@@ -793,6 +819,7 @@ DB.settings=Object.assign({unit:'cur',cardInput:'pad',discreet:false,wake:true},
 let view='list',ui={pick:null,sel:{},sizing:false,amt:'',confirmDel:false,openId:null,qf:'hero',rk:0,f:{tag:'All',game:'',pos:'',stakes:'',venue:'',status:''}};
 const app=document.getElementById('app'),dock=document.getElementById('dock'),dockIn=document.getElementById('dockIn');
 const I={
+  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>',
   save:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4"/><path d="M8 20v-6h8v6"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
@@ -812,7 +839,7 @@ const I={
   fwd:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5v14l11-7z"/></svg>',
   play:'<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>'
 };
-function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,1800)}
+function toast(msg,action,ms){const t=document.getElementById('toast');t.textContent=msg;t.classList.toggle('has-act',!!action);if(action){const b=document.createElement('button');b.className='toast-act';b.dataset.a=action.act;b.textContent=action.label;t.appendChild(b)}t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,ms||1800)}
 function setDock(html){if(!html){dock.hidden=true;dockIn.innerHTML='';document.body.style.paddingBottom='0';return}dock.hidden=false;dockIn.innerHTML=html;requestAnimationFrame(()=>document.body.style.paddingBottom=(dock.offsetHeight+12)+'px')}
 function autoFill(h){
   if(!h)return [];const arrs=[h.hero,h.board,h.board2||[],...Object.values(h.shown||{})],filled=[];let changed=true;
@@ -880,13 +907,14 @@ function handRow(h){
   const S=sim(h),st=settle(h,S);
   const vs=POS[h.n].filter(p=>p!==h.heroPos&&S.ev.some(e=>e.p==p&&e.s>=0&&e.t!='f'));
   const many=h.hero.length>2;
-  return `<button class="hand ${many?'many':''}" data-a="open" data-v="${h.id}">
+  const pk=ui.selMode,on=pk&&ui.picked&&ui.picked.has(h.id);
+  return `${pk?'':`<div class="swipe" data-id="${h.id}"><button class="swipe-del" data-a="delhand" data-v="${h.id}" tabindex="-1" aria-label="Delete this hand">${I.trash}Delete</button>`}<button class="hand ${many?'many':''} ${pk?'picking':''} ${on?'picked':''}" data-a="${pk?'pickhand':'open'}" data-v="${h.id}" ${pk?`aria-pressed="${on}"`:''}>
       <span class="${many?'xs':'sm'}">${heroCards(h)}</span>
       <span class="meta"><span class="line1">${esc(h.heroPos||'?')}${vs.length?' vs '+vs.join(', '):''} · ${stakesKey(h)} ${h.game!='NLHE'?gShort(h.game):''}</span>
       <span class="line2">${h.board.length?h.board.map(cardTxt).join(' ')+(isDbl(h)&&b2(h).length?' / '+b2(h).map(cardTxt).join(' '):'')+' · ':''}${new Date(h.ts).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</span></span>
       <span class="net ${st.net>0?'pos':st.net<0?'neg':''}">${st.net==null?'–':money(h,st.net,true)}</span>
       ${(h.tags.length||h.sample||h.quick||h.wip)?`<span class="tags">${h.sample?'<span class="tag ex">Example</span>':''}${h.quick?'<span class="tag warn">Needs action</span>':h.wip?'<span class="tag warn">In progress</span>':''}${h.tags.map(t=>`<span class="tag ${HOT.has(t)?'hot':''}">${esc(t)}</span>`).join('')}</span>`:''}
-    </button>`;
+    </button>${pk?'':'</div>'}`;
 }
 function rList(){
   const all=DB.hands;
@@ -899,7 +927,7 @@ function rList(){
   if(DB.active)html+=`<button class="banner sessbar" data-a="pl"><div><b>Session · ${esc(DB.active.venue||'live')} · ${fmtDur(Date.now()-DB.active.start)}</b>In for ${money({cur:DB.settings.cur},num(DB.active.buyin))} · tap to rebuy or cash out</div></button>`;
   if(DB.draft&&DB.draft.hand)html+=`<div class="banner"><div><b>Unfinished hand</b>${esc(DB.draft.hand.heroPos||'')} ${DB.draft.hand.hero.map(cardTxt).join(' ')} · ${DB.draft.hand.actions.length} actions logged</div><button data-a="resume">Resume</button></div>`;
   const nf=activeFilters();
-  html+=`<div class="stats"><span><b>${shown.length}</b><i>${shown.length==1?'hand':'hands'}</i></span>${cnt?`<span><b class="${net>=0?'pos':'neg'}">${money({cur},net,true)}</b><i>net</i></span>`:''}<button class="txt-btn fbtn ${nf?'on':''}" data-a="filters">${I.filter} Filter${nf?' · '+nf:''}</button></div>`;
+  html+=`<div class="stats"><span><b>${shown.length}</b><i>${shown.length==1?'hand':'hands'}</i></span>${cnt?`<span><b class="${net>=0?'pos':'neg'}">${money({cur},net,true)}</b><i>net</i></span>`:''}${ui.selMode?`<button class="txt-btn fbtn" data-a="pickall">${shown.length&&shown.every(h=>ui.picked.has(h.id))?'Select none':'Select all'}</button>`:`${all.length?`<button class="txt-btn selbtn" data-a="selmode">Select</button>`:''}<button class="txt-btn fbtn ${nf?'on':''}" data-a="filters">${I.filter} Filter${nf?' · '+nf:''}</button>`}</div>${all.length&&!ui.selMode&&!DB.settings.swipeTipSeen?'<p class="dock-note" style="margin:-6px 0 10px;text-align:left">Tip: swipe a hand left to delete it, or tap Select to delete several.</p>':''}`;
   html+=`<div class="chips" role="tablist">${tagSet.map(t=>`<button class="chip ${t==ui.f.tag?'on':''}" data-a="filter" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
   if(!shown.length)html+=all.length?`<div class="empty"><p>No hands match these filters.</p><button class="txt-btn" data-a="clear-f">Clear filters</button></div>`:`<div class="empty"><p><b>No hands yet</b></p><p>Tap <b>New hand</b> after a spot you want to study, or <b>Quick</b> to jot it down in 10 seconds and finish later.</p></div>`;
   // group by session: same day + venue
@@ -911,7 +939,24 @@ function rList(){
     html+=g.h.map(handRow).join('');
   }
   app.innerHTML=html;
+  if(ui.selMode){const n=ui.picked.size;setDock(`<div class="row"><button class="big ghost" style="flex:0 0 38%" data-a="selmode">Cancel</button><button class="big primary delbtn" data-a="delpicked" ${n?'':'disabled'}>${I.trash} Delete${n?' '+n:''}</button></div>`);return}
   setDock(`<div class="row"><button class="big ghost" style="flex:0 0 38%" data-a="quick">${I.bolt} Quick</button><button class="big primary" data-a="new">${I.plus} New hand</button></div>`);
+}
+/* ---- deleting hands (removed from the store outright; Undo puts them back) ---- */
+function deleteHands(ids){
+  const set=new Set(ids),removed=[];
+  DB.hands.forEach((h,i)=>{if(set.has(h.id))removed.push({h,i})});
+  if(!removed.length)return;
+  DB.hands=DB.hands.filter(h=>!set.has(h.id));
+  if(DB.draft&&DB.draft.hand&&set.has(DB.draft.hand.id)){removed.draft=DB.draft;DB.draft=null}
+  DB.settings.swipeTipSeen=true;ui.undoDel=removed;save();
+  toast(`${removed.length==1?'Hand':removed.length+' hands'} deleted`,{label:'Undo',act:'undo-del'},5000);
+}
+function undoDelete(){
+  const r=ui.undoDel;if(!r)return;ui.undoDel=null;
+  r.slice().sort((a,b)=>a.i-b.i).forEach(({h,i})=>{if(!DB.hands.some(x=>x.id==h.id))DB.hands.splice(Math.min(i,DB.hands.length),0,h)});
+  if(r.draft&&!DB.draft)DB.draft=r.draft;
+  save();document.getElementById('toast').hidden=true;render();toast('Restored')
 }
 function filtersModal(){
   const all=DB.hands,f=ui.f;
@@ -1238,6 +1283,12 @@ const A={
   go:v=>{view=v;ui.confirmDel=false;render();scrollTo(0,0)},
   filter:v=>{ui.f.tag=v;render()},
   filters:()=>filtersModal(),
+  selmode:()=>{ui.selMode=!ui.selMode;ui.picked=new Set();render()},
+  pickhand:v=>{ui.picked.has(v)?ui.picked.delete(v):ui.picked.add(v);render()},
+  pickall:()=>{const sh=filtered();if(sh.every(h=>ui.picked.has(h.id)))ui.picked=new Set();else sh.forEach(h=>ui.picked.add(h.id));render()},
+  delpicked:()=>{const ids=[...ui.picked];ui.selMode=false;ui.picked=new Set();deleteHands(ids);render()},
+  delhand:v=>{deleteHands([v]);render()},
+  'undo-del':()=>undoDelete(),
   setf:v=>{const i=v.indexOf(':');const k=v.slice(0,i),val=v.slice(i+1);ui.f[k]=ui.f[k]===val?'':val;rList();filtersModal()},
   'clear-f':()=>{ui.f={tag:'All',game:'',pos:'',stakes:'',venue:'',status:''};document.getElementById('modal').hidden=true;render()},
   new:()=>startHand(false),
@@ -1308,7 +1359,7 @@ const A={
   replay:()=>{ui.rk=0;view='replay';render();scrollTo(0,0)},
   rk:v=>{const N=(DB.hands.find(x=>x.id==ui.openId)||{actions:[]}).actions.length;ui.rk=v=='0'?0:v=='end'?N:ui.rk+(+v);rReplay()},
   dup:()=>{const s=DB.hands.find(x=>x.id==ui.openId);D=newHand();Object.assign(D,{game:s.game,sb:s.sb,bb:s.bb,straddle:s.straddle,ante:s.ante,n:s.n,heroStack:s.heroStack,venue:s.venue});ui.editing=null;view='setup';persistDraft();render();scrollTo(0,0)},
-  del:()=>{if(!ui.confirmDel){ui.confirmDel=true;return rDetail()}DB.hands=DB.hands.filter(x=>x.id!=ui.openId);save();ui.confirmDel=false;view='list';toast('Deleted');render()},
+  del:()=>{if(!ui.confirmDel){ui.confirmDel=true;return rDetail()}ui.confirmDel=false;view='list';deleteHands([ui.openId]);render()},
   'copy-hh':()=>copy(toHH(DB.hands.find(x=>x.id==ui.openId)),'Hand history copied'),
   'copy-spot':()=>copy(toSpot(DB.hands.find(x=>x.id==ui.openId)),'Solver spot copied'),
   'copy-all':v=>{const hs=DB.hands.filter(h=>!h.sample&&h.actions.length&&(v=='all'||h.tags.includes('Solver'))).sort((a,b)=>a.ts-b.ts);if(!hs.length)return toast('No hands to export yet');copy(hs.map(toHH).join('\n\n\n'),hs.length+' hands copied')},
@@ -1441,6 +1492,13 @@ Object.assign(A,PL);
 function rerenderPad(){if(inModal())return renderShowModal();render()}
 
 /* long-press a seat to edit its stack */
+let sw=null,swiped=false;
+document.addEventListener('touchstart',e=>{const row=e.target.closest('.swipe');document.querySelectorAll('.swipe.open').forEach(o=>{if(o!==row){o.classList.remove('open');o.querySelector('.hand').style.transform=''}});if(!row||e.touches.length>1)return;const t=e.touches[0];sw={row,x:t.clientX,y:t.clientY,dx:0,on:false,base:row.classList.contains('open')?-104:0}},{passive:true});
+document.addEventListener('touchmove',e=>{if(!sw)return;const t=e.touches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y;if(!sw.on){if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.3)sw.on=true;else if(Math.abs(dy)>10){sw=null;return}else return}
+  e.preventDefault();sw.dx=dx;sw.row.classList.add('drag');const x=Math.max(-150,Math.min(0,sw.base+dx));const h=sw.row.querySelector('.hand');h.style.transition='none';h.style.transform=`translateX(${x}px)`},{passive:false});
+document.addEventListener('touchend',()=>{if(!sw)return;const s=sw;sw=null;if(!s.on)return;setTimeout(()=>s.row.classList.remove('drag'),250);swiped=true;setTimeout(()=>swiped=false,350);const h=s.row.querySelector('.hand');h.style.transition='';const x=s.base+s.dx;
+  if(x<-130){h.style.transform='translateX(-110%)';setTimeout(()=>A.delhand(s.row.dataset.id),180);return}
+  if(x<-50){s.row.classList.add('open');h.style.transform='translateX(-104px)'}else{s.row.classList.remove('open');h.style.transform=''}});
 let holdT=null,held=false;
 document.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-hold]');if(!el)return;held=false;clearTimeout(holdT);holdT=setTimeout(()=>{held=true;if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}stackModal(el.dataset.v)},450)});
 ['pointerup','pointercancel','pointerleave'].forEach(t=>document.addEventListener(t,()=>clearTimeout(holdT),true));
@@ -1448,6 +1506,8 @@ document.addEventListener('contextmenu',e=>{if(e.target.closest('[data-hold]'))e
 
 document.addEventListener('click',e=>{
   if(held){held=false;e.preventDefault();return}
+  if(swiped){e.preventDefault();return}
+  {const open=e.target.closest('.swipe.open');if(open&&!e.target.closest('.swipe-del')){open.classList.remove('open');open.querySelector('.hand').style.transform='';e.preventDefault();return}}
   const el=e.target.closest('[data-a]');if(!el||el.disabled)return;
   const f=A[el.dataset.a];if(!f)return;
   if(el.dataset.a=='peek'){if(!DB.settings.discreet)return;e.preventDefault();e.stopPropagation();return f(el.dataset.v,el)}
