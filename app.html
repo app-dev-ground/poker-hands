@@ -1133,7 +1133,7 @@ function parseHandText(raw){
   if((m=t.match(new RegExp(`\\b(?:monotone|all)\\s*(${SUITW})?\\b.*?\\bflop\\b|\\bflop\\b[^.]*?\\b(?:monotone|all)\\s+(${SUITW})`)))&&(m[1]||m[2])){const su=SW[m[1]||m[2]];for(let j=0;j<3;j++)if(out.board[j]&&out.board[j][1]=='x')out.board[j]=out.board[j][0]+su}
   // villain's cards: "he had AK", "villain showed kings", "the BTN tabled 99"
   {const VW=`he|she|they|villain|opp(?:onent)?|guy|dude|person|player|someone|somebody|other guy|${PW}`;
-   const vre=new RegExp(`\\b(${VW})\\s+(?:had|has|showed|shows|shown|turned over|turns over|tabled|tables|flipped|flips|was holding|held|rolled over)\\s+`,'g');let vm;
+   const vre=new RegExp(`\\b(${VW})\\s+(?:won with|wins with|win with|beat me with|beats me with|took it(?: down)? with|scooped(?: it)? with|had|has|showed|shows|shown|turned over|turns over|tabled|tables|flipped|flips|was holding|held|rolled over)\\s+`,'g');let vm;
    const g=out.game=='PLO'||out.game=='DBPLO'?4:2;
    while((vm=vre.exec(t))){let s3=t.slice(vm.index+vm[0].length).replace(/^(?:a\s+|an\s+|like\s+|the\s+)/,'');let cs=[];let pm;
      const rh=readHand(s3,g,'Villain');cs=rh.cards;
@@ -1145,7 +1145,7 @@ function parseHandText(raw){
   if(/\bshort[ -]?stack(?:ed)?\b|\bshort\b[^.]{0,12}\bstack\b/.test(t))out.notes.push('Villain was short-stacked');
   // actions, in the order they happened, tagged with the street they were typed under
   const who=w=>/^(i|i'm|im|me|hero|you)$/.test(w)?'You':/^(it|everyone|everybody|the rest|rest|others|all)$/.test(w)?'Rest':(pmap(w)||'Villain');
-  const VERB='folds?|folded|calls?|called|checks?|checked|bets?|betting|raises?|raised|re-?raises?|3-?bets?|4-?bets?|5-?bets?|shoves?|shoved|jams?|jammed|goes all.?in|went all.?in|go all.?in|all.?in|limps?|limped|opens?|opened';
+  const VERB='folds?|folded|calls?|called|checks?|checked|bets?|betting|raises?|raised|re-?rais(?:es?|ed)|3-?bets?|4-?bets?|5-?bets?|shoves?|shoved|jams?|jammed|goes all.?in|went all.?in|go all.?in|all.?in|limps?|limped|opens?|opened';
   const norm=v=>/^[345]-?bet/.test(v)?'raise':/^fold/.test(v)?'fold':/^call/.test(v)?'call':/^check/.test(v)?'check':/^(bet)/.test(v)?'bet':/^(re-?raise|raise|3-?bet|4-?bet)/.test(v)?'raise':/^(shove|jam|go|went|all)/.test(v)?'all-in':/^limp/.test(v)?'limp':'open';
   const actRe=new RegExp(`\\b(i|i'm|im|me|hero|you|it|everyone|everybody|the rest|rest|others|all|someone|somebody|he|she|they|him|her|them|villain|opp(?:onent)?|guy|dude|person|player|reg|fish|${PW})\\b\\s+(?:then\\s+|just\\s+|also\\s+|instantly\\s+|snap\\s+|quickly\\s+)?(${VERB})\\b(?:\\s+(?:to|for|of|it|pot|out)?\\s*)?(?:\\$?\\s*(\\d+(?:\\.\\d+)?))?`,'g');
   const clauses=t.split(/[.;]|,(?=\s*(?:then|and then|flop|turn|river))/);let off=0;const acts=[];
@@ -1161,10 +1161,15 @@ function parseHandText(raw){
         let amt=am[3]&&!fm2?+am[3]:null;
         if(amt==null&&act=='all-in'){const a2=cl.match(/\b(?:only|for|total(?: of)?)\s+\$?\s*(\d+(?:\.\d+)?)\b/);if(a2)amt=+a2[1]}
         if(me=='Rest'&&act!='fold'&&act!='check')continue;
-        acts.push({street,who:me,act,amt})}}
+        acts.push({street,who:me,act,amt,at:pos})}}
     off+=cl.length}
   if(!acts.length&&(m=t.match(/\ball.?in (pre(?:flop)?|on the flop|on the turn|on the river)\b/)))acts.push({street:/pre/.test(m[1])?'Preflop':m[1].split(' ').pop().replace(/^./,c=>c.toUpperCase()),who:'Both',act:'all-in',amt:null});
   out.acts=acts;
+  // "I only had 50 behind": hero's stack = what was left plus what hero had already put in
+  if((m=t.match(/\b(?:i\s+)?(?:only\s+)?(?:had|have|with|got)\s+(?:only\s+)?\$?\s*(\d+(?:\.\d+)?)\s+(?:behind|left)\b/))){let inv=0;const last={};
+    for(const a of acts)if(a.who=='You'&&a.at<m.index&&a.amt!=null&&a.act!='all-in')last[a.street]=Math.max(last[a.street]||0,a.amt);
+    for(const k in last)inv+=last[k];out.heroStack=+m[1]+inv}
+  else if((m=t.match(/\b(?:my stack|i had|i have|stack(?:ed)? (?:of|was|is))\s+(?:was\s+|is\s+|only\s+)?\$?\s*(\d+(?:\.\d+)?)\s*(?:effective|eff|deep|stack|total)?\b(?!\s*(?:\/|bb|big))/))&&+m[1]>=10&&/stack|effective|deep/.test(m[0]))out.heroStack=+m[1];
   if((m=t.match(new RegExp(`\\b(two|three|2|3)\\s+(${SUITW})\\b`)))){out.notes.push(`${m[1]} ${m[2]} on the board`)}
   if(/\brainbow\b/.test(t))out.notes.push('Rainbow flop');
   // result
@@ -1222,9 +1227,10 @@ function rType(){
   setDock(`<button class="big primary" data-a="typed-use" ${(ui.typed||'').trim()?'':'disabled'}>Review &amp; fix →</button><p class="dock-note">Opens it filled in. Anything it missed you can tap to fix.</p>`);
 }
 /* typed action -> real engine actions, seat by seat; null if it doesn't line up */
-function typedActions(h,acts){
+function typedActions(h,acts,v0){
   if(!h.heroPos||!acts.length)return null;
-  const D=clone(h);D.actions=[];const SN={Preflop:0,Flop:1,Turn:2,River:3};let vil=null;
+  const D=clone(h);D.actions=[];const SN={Preflop:0,Flop:1,Turn:2,River:3};let vil=v0||null;
+  const inv=new Set([h.heroPos,v0,...acts.map(a=>a.who).filter(p=>POS[h.n].includes(p))]);
   const seat=(a,S)=>{if(a.who=='You')return h.heroPos;if(a.who=='Villain'){if(vil&&!S.P[vil].folded)return vil;const o=alive(S).filter(x=>x.pos!==h.heroPos);return o.length==1?o[0].pos:null}return POS[h.n].includes(a.who)?a.who:null};
   for(let i=0;i<acts.length;i++){const a=acts[i],sn=SN[a.street]||0;
     if(a.who=='Both')return null;
@@ -1232,15 +1238,26 @@ function typedActions(h,acts){
       while(g++<20){const S=sim(D);if(S.done||!S.actor||S.street!==sn||S.actor===h.heroPos)break;if(nx&&nx.who!='Rest'&&S.actor===seat(nx,S))break;const x=S.P[S.actor];D.actions.push({p:S.actor,t:S.curBet>x.sInv+0.001?'f':'x'})}
       continue}
     let S=sim(D),p=seat(a,S),g=0;if(!p)return null;
-    while(true){S=sim(D);if(S.done||!S.actor||S.street>sn)return null;if(S.street===sn&&S.actor===p)break;if(S.actor===h.heroPos||g++>20)return null;
-      const x=S.P[S.actor];D.actions.push({p:S.actor,t:S.curBet>x.sInv+0.001?'f':'x'})}
+    while(true){S=sim(D);if(S.done||!S.actor||S.street>sn)return null;if(S.street===sn&&S.actor===p)break;if(g++>40)return null;
+      const x=S.P[S.actor],face=S.curBet>x.sInv+0.001;
+      // a street that wasn't typed: the players in the story stay in (call/check), everyone else folds
+      if(S.street<sn&&inv.has(S.actor)){D.actions.push({p:S.actor,t:face?'c':'x'});D._filled=1;continue}
+      if(S.actor===h.heroPos)return null;
+      D.actions.push({p:S.actor,t:face?'f':'x'})}
     const x=S.P[p],face=S.curBet>x.sInv+0.001,cap=x.sInv+S.rem(x);let o;
     if(a.act=='fold')o={t:'f'};
     else if(a.act=='check'||a.act=='call'||a.act=='limp')o={t:face?'c':'x'};
     else if(a.act=='all-in')o={t:'a'};
     else{let to=a.amt!=null?+a.amt:S.curBet+S.minRaise;if(a.amt!=null&&to<=S.curBet)to=S.curBet+to;o=to>=cap-0.001?{t:'a'}:{t:S.curBet>0?'r':'b',to}}
     D.actions.push({p,...o});if(p!==h.heroPos)vil=p}
-  return D.actions}
+  if(D._filled)D.actions.filled=1;return D.actions}
+/* seats weren't typed: try likely seats for you and "him" until the action lines up */
+function typedSeats(h,acts){
+  const L=POS[h.n],pref=['CO','HJ','LJ','BTN','SB','BB','UTG+2','UTG+1','UTG','MP'].filter(p=>L.includes(p)),hasV=acts.some(a=>a.who=='Villain');
+  const heroes=h.heroPos?[h.heroPos]:['BTN','CO','HJ','SB','BB','LJ','UTG+2','UTG+1','UTG','MP'].filter(p=>L.includes(p));
+  for(const hp of heroes){const H={...h,heroPos:hp};
+    for(const v of hasV?pref.filter(p=>p!==hp):[null]){const ta=typedActions(H,acts,v);if(ta&&ta.length){const vs=ta.find(a=>a.p!==hp&&a.t!='f');return {hero:hp,vil:vs?vs.p:null,acts:ta}}}}
+  return null}
 function handFromText(raw){
   const r=parseHandText(raw),h=newHand(),cur=h.cur||DB.settings.cur||'$';
   if(r.game)h.game=r.game;
@@ -1250,11 +1267,22 @@ function handFromText(raw){
   if(r.bb){h.sb=r.sb;h.bb=r.bb}
   const nc=GAMES[h.game].cards;h.hero=r.hero.slice(0,nc).map(upC);h.board=r.boardCards.slice(0,5).map(upC);
   if(r.net!=null){h.net=String(r.net);h._sign=r.net<0?'-':'+'}
-  const ta=typedActions(h,r.acts);if(ta&&ta.length)h.actions=ta;
+  if(r.heroStack)h.heroStack=r.heroStack;
+  let ta=typedActions(h,r.acts),guess=null,vSeat=null;
+  if(!(ta&&ta.length)&&r.acts.length&&r.acts.every(a=>a.who!='Both')){const g=typedSeats(h,r.acts);if(g){guess=!h.heroPos;h.heroPos=g.hero;ta=g.acts;vSeat=g.vil}}
+  if(ta&&ta.length){h.actions=ta;if(!vSeat){const o=ta.filter(a=>a.p!==h.heroPos&&a.t!='f');vSeat=o.length&&o.every(a=>a.p==o[0].p)?o[0].p:null}
+    if(r.vill&&r.vill.who=='Villain'&&vSeat)r.vill.who=vSeat;
+    const S=sim(h);
+    if(!S.done||S.done=='showdown'){const live=alive(S).map(x=>x.pos),opp=live.filter(p=>p!==h.heroPos);
+      if(r.said=='You lost'&&opp.length==1){h.winners=[opp[0]];h.wManual=true}else if(r.said=='You won'){h.winners=[h.heroPos];h.wManual=true}
+      if(h.winners.length&&phaseOf(h,S)=='board'&&r.boardCards.length<3&&!S.actor)h.ended='early'}}
   const sm=ta&&ta.length?[]:typedSummary(r,cur),extra=[];
   if(r.vill){const vc=r.vill.cards.map(upC);if(r.vill.who!='Villain'&&POS[h.n].includes(r.vill.who)&&r.vill.who!==h.heroPos)h.shown[r.vill.who]=vc;extra.push(`${r.vill.who} showed ${vc.map(c=>(c[0]=='x'?'?':c[0]=='T'?'10':c[0])+(c[1]=='x'?'':SYM[c[1]])).join(' ')}`)}
   const sd=typedShowdown(r,h.game);if(sd)extra.push(`Showdown: you ${sd.you}, villain ${sd.them}. ${sd.res}${sd.kick?' on the kicker':''}${sd.partial?' so far':''}.`);
   if(r.net==null&&r.said&&!(ta&&ta.length))extra.push(r.said);
+  if(ta&&ta.filled)extra.push('Streets that weren\'t in the text are filled in as calls and checks.');
+  if(!guess&&vSeat&&r.acts.some(a=>a.who=='Villain'))extra.push(`Villain is placed in the ${vSeat}. Change it on the table if needed.`);
+  if(guess)extra.push(`Seats weren't in the text, so you're on the ${h.heroPos}${vSeat?' and villain is '+vSeat:''}. Change them on the table if needed.`);
   const lines=[...(r.inHand?[r.inHand+' players in the hand']:[]),...sm,...extra,...r.notes];
   h.notes=raw.trim()+(lines.length?'\n\nRead from text:\n'+lines.join('\n'):'');
   autoFill(h);return h}
