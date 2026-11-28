@@ -441,8 +441,9 @@ summary::after{font-weight:700;color:var(--ink)}
 /* chrome */
 .dock{border-top:var(--bw) solid var(--edge);background:var(--bg)}
 .sheet{border-top:var(--bw) solid var(--edge);border-radius:22px 22px 0 0}
-.toast{border-radius:999px;font-weight:800;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;padding:12px 18px;box-shadow:4px 4px 0 var(--accent)}
+.toast{width:max-content;max-width:calc(100vw - 32px);text-align:center;border-radius:999px;font-weight:800;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;padding:12px 18px;box-shadow:4px 4px 0 var(--accent)}
 .btn-b,.btn-d{border-color:var(--edge)}
+.list-btn svg{width:20px;height:20px;flex:none;color:var(--ink)}
 .sec{margin-top:22px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:380px){.seat{width:50px}.seat .p{font-size:12.5px}.rk{font-size:19px}}
@@ -963,7 +964,7 @@ function unitBtn(){return `<button class="unit" data-a="unit" aria-label="Switch
 /* ---- action entry ---- */
 function rAction(){
   const h=D,S=sim(h),ph=phaseOf(h,S),compact=ph=='board'||ui.sizing;
-  let html=header(`${h.heroPos}`,`${gShort(h.game)} ${moneyC(h,h.sb)}/${moneyC(h,h.bb)} · ${h.n}-max`,`<button class="icon-btn" data-a="back-setup" aria-label="Back to setup">${I.back}</button>`,
+  let html=header(`${h.heroPos||'Hand'}`,`${gShort(h.game)} ${moneyC(h,h.sb)}/${moneyC(h,h.bb)} · ${h.n}-max`,`<button class="icon-btn" data-a="back-setup" aria-label="Back to setup">${I.back}</button>`,
     `<span class="sm">${heroCards(h)}</span>${unitBtn()}<button class="icon-btn" data-a="undo" ${canUndo()?'':'disabled'} aria-label="Undo">${I.undo}</button>`);
   html+=tableHTML(h,S,ph=='act',compact,true);
   if(ph=='act'&&!compact)html+=`<p class="hint">Tap a seat to fold around to it · hold a seat to edit its stack</p>`;
@@ -1051,7 +1052,7 @@ function rDetail(){
   const vs=POS[h.n].filter(p=>p!==h.heroPos&&S.ev.some(e=>e.p==p&&e.s>=0&&e.t!='f'));
   const many=h.hero.length>2;
   let html=header('Hand',fmtDate(h.ts)+(h.venue?' · '+esc(h.venue):''),`<button class="icon-btn" data-a="go" data-v="list" aria-label="Back">${I.back}</button>`,`${unitBtn()}<button class="txt-btn" data-a="edit">Edit</button>`);
-  html+=`<div class="hero-sum ${many?'wide':''}"><span class="hcw ${many?'sm':''}">${heroCards(h)}</span><span class="ttl"><span class="t">${h.heroPos}${vs.length?' vs '+vs.join(', '):''}</span><span class="u">${GAMES[h.game].name} ${stakesKey(h)} · ${h.n}-handed · ${moneyC(h,stackOf(h,h.heroPos))} (${bbs(h,stackOf(h,h.heroPos))})</span></span><span class="n ${st.net>0?'pos':st.net<0?'neg':''}">${st.net==null?'–':money(h,st.net,true)}</span>
+  html+=`<div class="hero-sum ${many?'wide':''}"><span class="hcw ${many?'sm':''}">${heroCards(h)}</span><span class="ttl"><span class="t">${h.heroPos?h.heroPos+(vs.length?' vs '+vs.join(', '):''):(vs.length?'vs '+vs.join(', '):(h.quick?'Quick hand':'Position not set'))}</span><span class="u">${GAMES[h.game].name} ${stakesKey(h)} · ${h.n}-handed · ${moneyC(h,stackOf(h,h.heroPos))} (${bbs(h,stackOf(h,h.heroPos))})</span></span><span class="n ${st.net>0?'pos':st.net<0?'neg':''}">${st.net==null?'–':money(h,st.net,true)}</span>
     ${h.board.length?`<span class="brd">${isDbl(h)?'Board 1':'Board'} ${cards(h.board,'xs')}<span style="margin-left:auto">pot ${money(h,st.total)}</span></span>`:''}${isDbl(h)&&b2(h).length?`<span class="brd">Board 2 ${cards(b2(h),'xs')}</span>`:''}</div>`;
   if(h.quick)html+=`<div class="banner" style="margin-top:12px"><div><b>Logged with Quick capture</b>Add the street-by-street action when you have a minute.</div><button data-a="complete">Add action</button></div>`;
   if(h.tags.length||h.sample)html+=`<div class="sec"><div class="tags" style="display:flex;gap:4px;flex-wrap:wrap">${h.sample?'<span class="tag ex">Example</span>':''}${h.tags.map(t=>`<span class="tag ${HOT.has(t)?'hot':''}">${esc(t)}</span>`).join('')}</div></div>`;
@@ -1084,7 +1085,7 @@ function rReplay(){
   const N=h.actions.length;ui.rk=Math.max(0,Math.min(ui.rk,N));
   const {rh,S}=replayState(h,ui.rk);
   const evs=S.ev.filter(e=>e.s>=0),last=evs[evs.length-1];
-  let html=header('Replay',`${h.heroPos} · ${stakesKey(h)} · ${GAMES[h.game].name}`,`<button class="icon-btn" data-a="open" data-v="${h.id}" aria-label="Back to hand">${I.back}</button>`,`<span class="sm">${heroCards(h)}</span>${unitBtn()}`);
+  let html=header('Replay',`${h.heroPos||'?'} · ${stakesKey(h)} · ${GAMES[h.game].name}`,`<button class="icon-btn" data-a="open" data-v="${h.id}" aria-label="Back to hand">${I.back}</button>`,`<span class="sm">${heroCards(h)}</span>${unitBtn()}`);
   html+=tableHTML(rh,S,!S.done,false,false);
   let now;
   if(!last)now=`<b>Blinds are in.</b> ${S.actor?pName(h,S.actor)+' to act first.':''}`;
