@@ -14,42 +14,46 @@
 <body>
 <title>Poker Hand Keeper</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="theme-color" content="#16402F">
+<meta name="theme-color" content="#111111">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,900&family=Barlow+Condensed:wght@500;600;700&family=Archivo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: single-column phone app; green felt table on top, thumb-zone controls docked to the bottom edge.
-   Direction (unslop pass): quick, discreet, exact. World: a card room after dark, felt, chips and card stock.
-   Chrome stays graphite and quiet; the felt table and the card faces carry the color. Signature: real dealer and blind buttons.
-   Design pass guided by unslop by Damir Sokolovsky (@heydamir), CC BY 4.0. */
+   Direction (gameday pass): loud, sporty, scoreboard-confident. Black header band, warm paper page,
+   chunky outlined cards with hard offset shadows, heavy serif titles, tracked uppercase labels, pill toggles.
+   The felt table and the two-colour card faces stay. Earlier pass guided by unslop by Damir Sokolovsky (@heydamir), CC BY 4.0. */
 :root{
-  --bg:#F7F7F6; --surface:#FFFFFF; --surface-2:#F1F1F0; --ink:#171717; --muted:#5C5C5A; --faint:#767674; --line:#E4E4E2;
-  --btn:#171717; --btn-ink:#FFFFFF;
+  --bg:#F5F2EA; --surface:#FFFFFF; --surface-2:#EFEBE1; --ink:#111111; --muted:#55524B; --faint:#6B675F; --line:#E2DDD1; --line-2:#CFC9BB;
+  --btn:#111111; --btn-ink:#FFFFFF; --edge:#111111; --bw:2.5px; --hard:4px 4px 0 #111111;
+  --band:#111111; --band-edge:#111111; --navy:#14264F; --gold:#E8B03A; --hot-bg:#FCE9E5; --hot-line:#F2B8AE;
   --felt:#1E5A43; --felt-2:#16402F; --felt-ink:#E9F2EC; --rail:#3A2A1E;
-  --accent:#D2432A; --accent-ink:#FFFFFF; --brass:#C99A3A;
-  --good:#16A34A; --bad:#DC2626;
+  --accent:#D0342A; --accent-ink:#FFFFFF; --brass:#C99A3A;
+  --good:#1F8A4C; --bad:#C8302A;
   --s:#232A27; --h:#C8312B; --d:#C8312B; --c:#232A27;
   --shadow:0 1px 2px rgba(0,0,0,.05);
   --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
-  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-serif:"Fraunces",Georgia,"Times New Roman",serif;
+  --f-body:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#141415; --surface:#19191B; --surface-2:#232325; --ink:#EDEDED; --muted:#A1A1A6; --faint:#85858B; --line:#2C2C2F;
-  --btn:#EDEDED; --btn-ink:#141415;
+  --bg:#121211; --surface:#1C1C1A; --surface-2:#262624; --ink:#F2EFE8; --muted:#B0ACA3; --faint:#8F8B83; --line:#2E2E2B; --line-2:#3C3B37;
+  --btn:#F2EFE8; --btn-ink:#121211; --edge:#F2EFE8; --bw:2px; --hard:4px 4px 0 rgba(242,239,232,.85);
+  --band:#000000; --band-edge:#3C3B37; --navy:#2C4A8F; --gold:#E8B03A; --hot-bg:#3A1A16; --hot-line:#6E2A22;
   --felt:#18503B; --felt-2:#0F3123; --felt-ink:#E9F2EC; --rail:#2A1F17;
   --accent:#F0634A; --accent-ink:#1A0D09; --brass:#D9AE52;
-  --good:#4CC38A; --bad:#E5484D;
+  --good:#2E9E5E; --bad:#D63C35;
   --s:#4A5651; --h:#D8443A; --d:#D8443A; --c:#4A5651;
   --shadow:0 0 0 1px rgba(237,237,237,.04);
   color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#141415; --surface:#19191B; --surface-2:#232325; --ink:#EDEDED; --muted:#A1A1A6; --faint:#85858B; --line:#2C2C2F;
-  --btn:#EDEDED; --btn-ink:#141415;
+  --bg:#121211; --surface:#1C1C1A; --surface-2:#262624; --ink:#F2EFE8; --muted:#B0ACA3; --faint:#8F8B83; --line:#2E2E2B; --line-2:#3C3B37;
+  --btn:#F2EFE8; --btn-ink:#121211; --edge:#F2EFE8; --bw:2px; --hard:4px 4px 0 rgba(242,239,232,.85);
+  --band:#000000; --band-edge:#3C3B37; --navy:#2C4A8F; --gold:#E8B03A; --hot-bg:#3A1A16; --hot-line:#6E2A22;
   --felt:#18503B; --felt-2:#0F3123; --felt-ink:#E9F2EC; --rail:#2A1F17;
   --accent:#F0634A; --accent-ink:#1A0D09; --brass:#D9AE52;
-  --good:#4CC38A; --bad:#E5484D;
+  --good:#2E9E5E; --bad:#D63C35;
   --s:#4A5651; --h:#D8443A; --d:#D8443A; --c:#4A5651;
   --shadow:0 0 0 1px rgba(237,237,237,.04);
   color-scheme:dark}
@@ -314,54 +318,132 @@ html.discreet body::after{content:"";position:fixed;inset:0;background:#000;opac
 .fields select{width:100%}
 @media (max-width:380px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-/* ---- unslop pass: sentence case, calmer weights, one accent, radius by size ---- */
-.top h1{font-weight:600}
-.top h1 small,.lbl,.pot,.street h4,.tile span,.tag{text-transform:none;letter-spacing:0}
-.top h1 small{font-size:13px;font-weight:400;color:var(--muted);margin-top:4px}
-.lbl{font-size:13px;font-weight:500;color:var(--muted)}
-.lbl span{color:var(--faint)}
-.street h4{font-family:var(--f-body);font-size:13px;font-weight:600;color:var(--muted)}
-.pot{font-family:var(--f-body);font-size:13px;font-weight:500}.pot b{font-family:var(--f-display);font-weight:600}
-.tile span{font-size:12px;font-weight:500}
-.tile b,.stats b,.hand .net,.hero-sum .n,.netbox b,.amt b,.to-act b,.rk-n{font-weight:600}
-.hero-sum .t{font-weight:600}
-.tag{font-size:12px;font-weight:500;padding:2px 8px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted)}
-.tag.hot{color:var(--ink);border-color:var(--line)}
-.tag.hot::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px}
-.tag.ex{background:transparent;color:var(--faint);border-style:dashed;border-color:var(--line)}
-.tag.warn{background:transparent;color:var(--ink)}
-.tag.warn::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--brass);margin-right:6px;vertical-align:1px}
-.chip{height:32px;padding:0 12px;border-radius:8px;font-weight:500}
-.chip.on,.fbtn.on{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
-.primary{background:var(--btn);color:var(--btn-ink)}
-.big{height:52px;border-radius:12px;font-weight:600;font-size:17px}
-.big:active,.abtn:active,.chip:active,.gb:active,.rk:active,.key:active{transform:scale(.98)}
-.big,.abtn,.chip,.gb,.rk,.key,.st,.cg,.list-btn,.hand{transition:transform .12s cubic-bezier(.22,1,.36,1),background-color .15s cubic-bezier(.22,1,.36,1)}
-.abtn{border-radius:12px;font-weight:600}
+/* ---- gameday pass: black header band, warm paper, chunky outlined cards with hard offset shadows,
+   heavy serif titles, wide-tracked uppercase labels, pill toggles, condensed numerals, coloured stat tiles ---- */
+body::before{background:var(--band)}
+.top{background:var(--band);color:#fff;margin-left:calc(-1 * max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1 * max(16px,env(safe-area-inset-right,0px)));padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px));margin-bottom:14px;min-height:62px;border-bottom:var(--bw) solid var(--band-edge)}
+.top h1{font-family:var(--f-serif);font-weight:900;font-size:25px;letter-spacing:-.015em;color:#fff;line-height:1.02}
+.top h1 small{font-family:var(--f-body);font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#C9C3B6;margin-top:5px}
+.top .icon-btn{color:#fff}
+.top .icon-btn:active{background:rgba(255,255,255,.12)}
+.top .txt-btn{background:#fff;color:#111;border:0;border-radius:999px;font-weight:800;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;padding:0 14px}
+.top .cd{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
+.top .unit{background:#fff;color:#111;border-color:#fff}
+.top .cd.x{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45);color:#C9C3B6}
+.icon-btn svg{stroke-width:2.2}
+
+/* labels: wide-tracked uppercase */
+.lbl{font-size:11.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--ink)}
+.lbl span{font-weight:600;letter-spacing:.02em;text-transform:none;color:var(--muted)}
+.street h4{font-family:var(--f-body);font-size:11.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--ink)}
+.tile span{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.pot{font-family:var(--f-body);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.pot b{font-family:var(--f-display);font-weight:700;font-size:21px;letter-spacing:0}
+.grp b{font-family:var(--f-serif);font-weight:900;font-size:18px;letter-spacing:-.01em}
+.sheet h3,.empty b{font-family:var(--f-serif);font-weight:900;letter-spacing:-.01em}
+.sheet h3{font-size:24px}
+.empty b{display:block;font-size:24px;margin-bottom:6px;color:var(--ink)}
+.muted{color:var(--muted)}
+
+/* condensed bold numerals */
+.tile b,.stats b,.hand .net,.hero-sum .n,.netbox b,.amt b,.to-act b,.rk-n,.stake-line b{font-family:var(--f-display);font-weight:700}
+.stats b{font-size:26px}
+.hand .net{font-size:23px}
+.cd{font-weight:700}
+
+/* chunky cards */
+.hand,.pad,.wrow,.notes,.netbox,.list-btn,.now,.qfield,.plc,details,.stake-line,.hh{background:var(--surface);border:var(--bw) solid var(--edge);border-radius:16px;box-shadow:var(--hard)}
+.hand{padding:12px 14px;margin-bottom:12px}
+.hand .line1{font-weight:700}
+.list-btn{font-weight:700}
+.list-btn small{font-weight:500}
+.wrow.won{border-color:var(--good);box-shadow:4px 4px 0 var(--good)}
+.qfield.on{border-color:var(--accent);box-shadow:4px 4px 0 var(--accent)}
+.hero-sum,.banner,.wu-board{border:var(--bw) solid var(--edge);box-shadow:var(--hard);border-radius:16px}
+.banner button{border-radius:999px;font-weight:800;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase}
+.hero-sum .t{font-family:var(--f-serif);font-weight:900;letter-spacing:-.01em}
+.tag{font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:var(--surface);border:1.5px solid var(--edge);color:var(--ink)}
+.tag.hot{background:var(--hot-bg);color:var(--accent);border-color:var(--hot-line)}
+.tag.hot::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px}
+.tag.ex{background:var(--navy);color:#fff;border-color:var(--navy)}
+.tag.warn{background:var(--gold);color:#1d1406;border-color:var(--gold)}
+.tag.warn::before{content:none}
+.nuts{border-radius:999px;font-weight:800;letter-spacing:.08em;padding:1px 6px;background:var(--gold);color:#1d1406}
+.act{border-radius:8px;border:1.5px solid var(--line-2)}
+.act.me{border-color:var(--accent)}
+.act b{font-weight:800}
+.made{font-weight:600}.made b{font-weight:800}
+
+/* buttons: pills with hard shadow, press = sink into shadow */
+.big{height:54px;border-radius:999px;font-weight:800;font-size:14.5px;letter-spacing:.1em;text-transform:uppercase;border:var(--bw) solid var(--edge);box-shadow:var(--hard)}
+.big small.nh{text-transform:none;letter-spacing:0}
+.primary{background:var(--btn);color:var(--btn-ink);border-color:var(--btn);box-shadow:4px 4px 0 var(--accent)}
+.ghost{background:var(--surface);color:var(--ink);border-color:var(--edge)}
+.big:disabled{background:var(--surface-2);color:var(--muted);border:var(--bw) solid var(--line-2);box-shadow:none}
+.abtn{border-radius:16px;font-weight:800;font-size:15px;letter-spacing:.08em;text-transform:uppercase;border:var(--bw) solid var(--edge);box-shadow:var(--hard)}
+.abtn small{letter-spacing:0;text-transform:none;font-weight:700}
+.a-fold{background:var(--surface)}
+.a-call{background:var(--felt);color:#fff}
 .a-raise{background:#C2381F;color:#fff}
-.gb,.rk,.key,.q{font-weight:600}
-.gb.on{background:var(--btn);border-color:var(--btn);color:var(--btn-ink)}
-.rk.on{background:var(--btn);color:var(--btn-ink)}
-.seg button.on{font-weight:600}
-.hand{border-radius:12px;padding:12px 16px;box-shadow:none;border:1px solid var(--line)}
-.hand .line1{font-weight:500}
-.list-btn{font-weight:500;border-radius:12px}
-.list-btn svg{width:18px;height:18px;color:var(--faint);flex:none}
-.banner{border-radius:12px;padding:12px 16px}
-.banner button{font-weight:600;border-radius:8px}
-.notes,.netbox,.pad,.now,.wrow,.qfield,.tile,.plc{border-radius:12px}
-.notes{padding:12px 16px}
-.act{border-radius:6px}
-.act b{font-weight:600}
-.nuts{font-weight:600;letter-spacing:.02em}
-.seat .p{font-weight:600}
-.cd{font-weight:600}
-.sec{margin-top:20px}
-.empty b{font-weight:600}
-.made{font-weight:500}
-.made b{font-weight:600}
-.replay-bar .key svg{width:20px;height:20px}
-.icon-btn svg{stroke-width:1.75}
+.a-allin{border-radius:999px;border:2px dashed var(--edge);color:var(--ink);font-weight:800;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase}
+.big,.abtn,.chip,.gb,.rk,.key,.st,.cg,.list-btn,.hand,.q,.wbtn{transition:transform .1s cubic-bezier(.22,1,.36,1),box-shadow .1s cubic-bezier(.22,1,.36,1),background-color .15s}
+.big:active:not(:disabled),.abtn:active,.list-btn:active,.hand:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--edge)}
+.primary:active:not(:disabled){box-shadow:1px 1px 0 var(--accent)}
+.chip:active,.gb:active,.rk:active,.key:active,.q:active{transform:scale(.96)}
+.txt-btn{border-radius:999px;border:2px solid var(--edge);font-weight:800;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase}
+.fbtn.on{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
+.mini{border-radius:999px;border:1.5px solid var(--edge);background:var(--surface);color:var(--ink);font-weight:800;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.unit{border-radius:999px;border:2px solid var(--edge)}
+.wbtn{border-radius:999px;border:2px solid var(--edge);background:var(--surface);color:var(--ink);font-weight:800;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.wbtn.on{background:var(--good);border-color:var(--good);color:#fff}
+
+/* pill chips + segmented controls */
+.chip{height:34px;padding:0 14px;border-radius:999px;border:2px solid var(--edge);background:var(--surface);color:var(--ink);font-weight:800;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase}
+.chip.on{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
+.seg{background:var(--surface);border:var(--bw) solid var(--edge);border-radius:999px;padding:3px;gap:2px;box-shadow:var(--hard)}
+.seg button{border-radius:999px;height:38px;font-weight:800;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
+.seg button.on{background:var(--btn);color:var(--btn-ink);box-shadow:none}
+.sw{border:2px solid var(--edge);background:var(--surface-2);height:28px;width:48px}
+.sw::after{background:var(--edge);box-shadow:none;top:2px;left:2px}
+.sw.on{background:var(--good)}.sw.on::after{left:22px;background:#fff}
+
+/* pads, keys, grid */
+.gb,.rk,.key,.q{border:1.5px solid var(--line-2);border-radius:10px;font-weight:700}
+.gb.on,.rk.on{background:var(--btn);border-color:var(--btn);color:var(--btn-ink)}
+.rk{background:var(--surface)}
+.q{background:var(--surface);font-weight:800}
+.st.on{box-shadow:0 0 0 3px var(--surface),0 0 0 5.5px var(--edge)}
+.slot.next .cd.x{box-shadow:inset 0 0 0 2.5px var(--accent)}
+input,textarea,select{border:1.5px solid var(--line-2);border-radius:12px}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--edge);box-shadow:0 0 0 1px var(--edge)}
+summary{font-weight:800;font-size:12.5px;letter-spacing:.12em;text-transform:uppercase}
+summary::after{font-weight:700;color:var(--ink)}
+
+/* table seats */
+.seat{border:2px solid var(--edge);border-radius:12px;box-shadow:2px 2px 0 var(--edge)}
+.seat .p{font-weight:700}
+.seat.hero{border-color:var(--accent);box-shadow:2px 2px 0 var(--accent)}
+.seat.actor{background:var(--btn);border-color:var(--btn);box-shadow:2px 2px 0 var(--accent)}
+.seat.actor .p,.seat.actor .k{color:var(--btn-ink)}
+.bet{border:1.5px solid #1b1404}
+
+/* coloured stat tiles */
+.tiles{gap:8px}
+.tile{border:var(--bw) solid var(--edge);border-radius:14px;box-shadow:var(--hard);padding:9px 10px;color:#fff}
+.tile span{color:rgba(255,255,255,.82)}
+.tile b,.tile b.pos,.tile b.neg{color:inherit;font-size:24px}
+.tile:nth-child(1){background:var(--good)}
+.tile.down{background:var(--bad)}
+.tile:nth-child(2){background:var(--navy)}
+.tile:nth-child(3){background:var(--gold);color:#1d1406}.tile:nth-child(3) span{color:rgba(29,20,6,.75)}
+.tile:nth-child(4){background:var(--btn);color:var(--btn-ink)}.tile:nth-child(4) span{color:var(--btn-ink);opacity:.75}
+
+/* chrome */
+.dock{border-top:var(--bw) solid var(--edge);background:var(--bg)}
+.sheet{border-top:var(--bw) solid var(--edge);border-radius:22px 22px 0 0}
+.toast{border-radius:999px;font-weight:800;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;padding:12px 18px;box-shadow:4px 4px 0 var(--accent)}
+.btn-b,.btn-d{border-color:var(--edge)}
+.sec{margin-top:22px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:380px){.seat{width:50px}.seat .p{font-size:12.5px}.rk{font-size:19px}}
 </style>
@@ -1191,7 +1273,7 @@ function rPL(){
   let html=header('Profit & loss','Your cash game sessions',`<button class="icon-btn" data-a="go" data-v="list" aria-label="Back">${I.back}</button>`);
   const A=DB.active;
   if(A)html+=`<div class="banner"><div><b>Playing at ${esc(A.venue||'the table')} · ${fmtDur(Date.now()-A.start)}</b>${A.sb}/${A.bb} ${gShort(A.game)} · in for ${money({cur},num(A.buyin))}</div><button data-a="rebuy">+ Rebuy</button><button data-a="cashout">Cash out</button></div>`;
-  html+=`<div class="tiles"><div class="tile"><span>Net</span><b class="${net>=0?'pos':'neg'}">${money({cur},net,true)}</b></div><div class="tile"><span>Hourly</span><b>${hrs?money({cur},net/hrs,true):'–'}</b></div><div class="tile"><span>Hours</span><b>${Math.round(hrs*10)/10}</b></div><div class="tile"><span>bb / hr</span><b>${bbh?(Math.round(bbw/bbh*10)/10):'–'}</b></div></div>`;
+  html+=`<div class="tiles"><div class="tile ${net>=0?'':'down'}"><span>Net</span><b class="${net>=0?'pos':'neg'}">${money({cur},net,true)}</b></div><div class="tile"><span>Hourly</span><b>${hrs?money({cur},net/hrs,true):'–'}</b></div><div class="tile"><span>Hours</span><b>${Math.round(hrs*10)/10}</b></div><div class="tile"><span>bb / hr</span><b>${bbh?(Math.round(bbw/bbh*10)/10):'–'}</b></div></div>`;
   html+=`<div class="sec">${plChart(ss,cur)}</div>`;
   const uniq=fn=>[...new Set(DB.sessions.map(fn).filter(Boolean))];
   const frow=(k,vals,lab=v=>v)=>vals.length>1?`<div class="chips">${['',...vals].map(v=>`<button class="chip ${(f[k]||'')==v?'on':''}" data-a="setpf" data-v="${k}:${esc(v)}">${v?esc(lab(v)):(k=='venue'?'All locations':k=='game'?'All games':'All stakes')}</button>`).join('')}</div>`:'';
