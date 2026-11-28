@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><script src="../engine.js"></script><pre id="o"></pre><script>
+const E=PHKSolver,log=s=>{document.getElementById('o').textContent+=s+'\n';console.log(s)};
+const st={bet:[50],raise:[60],donk:[],allin:true};
+const S0={flop:{ip:st,oop:st},turn:{ip:st,oop:st},river:{ip:st,oop:st}};
+const oop='QQ:0.5,JJ:0.75,TT,99,88,77,66,55,44,33,22,AKo:0.25,AQs,AQo:0.75,AJs,AJo:0.75,ATs,ATo:0.75,A9s,A8s,A7s,A6s,A5s,A4s,A3s,A2s,KQ,KJ,KTs,KTo:0.5,K9s,K8s,K7s,K6s,K5s,K4s:0.5,K3s:0.5,K2s:0.5,QJ,QTs,Q9s,Q8s,Q7s,JTs,JTo:0.5,J9s,J8s,T9s,T8s,T7s,98s,97s,96s,87s,86s,76s,75s,65s,64s,54s,53s,43s';
+const ip='AA,KK,QQ,JJ,TT,99:0.75,88:0.75,77:0.5,66:0.25,55:0.25,AK,AQs,AQo:0.75,AJs,AJo:0.5,ATs:0.75,A6s:0.25,A5s:0.75,A4s:0.75,A3s:0.5,A2s:0.5,KQs,KQo:0.5,KJs,KTs:0.75,K5s:0.25,K4s:0.25,QJs:0.75,QTs:0.75,Q9s:0.5,JTs:0.75,J9s:0.75,J8s:0.75,T9s:0.75,T8s:0.75,T7s:0.75,98s:0.75,97s:0.75,96s:0.5,87s:0.75,86s:0.5,85s:0.5,76s:0.75,75s:0.5,65s:0.75,64s:0.5,54s:0.75,53s:0.5,43s:0.5';
+const q=new URLSearchParams(location.search), board=(q.get('b')||'Qs,Jh,2h').split(',');
+const spot={board:board.map(E.cardInt),pot:500,stack:2000,ranges:[Array.from(E.parseRange(ip).w),Array.from(E.parseRange(oop).w)],tree:{pot:500,stack:2000,round:board.length-2,raiseLimit:3,allinThreshold:0.67,settings:S0}};
+const w=new Worker('../engine.js');let t;
+w.onmessage=e=>{const m=e.data;
+ if(m.type==='built'){log('built threads '+m.threads);t=performance.now();w.postMessage({cmd:'solve',maxIter:+(q.get('it')||6),target:0.001,every:3})}
+ else if(m.type==='progress'||m.type==='done'){log(m.type+' iter '+m.iter+' expl '+(m.expl&&m.expl.toFixed(2))+' '+Math.round(performance.now()-t)+'ms mb '+m.mb);if(m.type==='done'){w.postMessage({id:9,cmd:'query',path:[0]});}}
+ else if(m.type==='node'){const n=m.res;log('query ok '+n.kind+' '+n.actions.map(a=>a.t).join(',')+' hands '+n.hands.length+' t '+Math.round(performance.now()-t));w.postMessage({id:10,cmd:'query',path:[0,0,'Ac']});if(m.id==10){log('turn node '+n.kind+' hands '+(n.hands||[]).length);window.DONE=1}}
+ else log(JSON.stringify(m).slice(0,200))};
+w.postMessage({id:1,cmd:'build',spot,threads:+(q.get('t')||0)||undefined});
+</script>
