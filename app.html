@@ -291,7 +291,7 @@ html.discreet body::after{content:"";position:fixed;inset:0;background:#000;opac
 .wrow .wname{flex:0 1 auto;min-width:64px}
 .wrow.many{flex-wrap:wrap}.wrow.many .wname{flex:1 1 auto}.wrow.many .wcards{order:3;flex:1 1 100%}
 .wrapchips{flex-wrap:wrap;overflow:visible}
-.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-width:0}
 .tile span{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .tile b{display:block;font-family:var(--f-display);font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -302,7 +302,7 @@ html.discreet body::after{content:"";position:fixed;inset:0;background:#000;opac
 .nh{display:block;font-size:12px;font-weight:600;opacity:.85}
 .big small.nh{margin-left:6px}
 .fields select{width:100%}
-@media (max-width:380px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 
 /* ---- gameday pass: black header band, warm paper, chunky outlined cards with hard offset shadows,
    heavy serif titles, wide-tracked uppercase labels, pill toggles, condensed numerals, coloured stat tiles ---- */
@@ -1339,7 +1339,7 @@ function plChart(ss,cur){
   if(ss.length<2)return `<p class="muted" style="margin:6px 0 0">The graph appears after two sessions.</p>`;
   const W=340,H=150,P=8;let c=0;const pts=[0,...ss.map(s=>c+=sNet(s))];
   const mn=Math.min(0,...pts),mx=Math.max(0,...pts),rng=mx-mn||1;
-  const x=i=>P+i*(W-2*P)/(pts.length-1),y=v=>P+(mx-v)*(H-2*P)/rng;
+  const PT=22,PB=22,x=i=>P+i*(W-2*P)/(pts.length-1),y=v=>PT+(mx-v)*(H-PT-PB)/rng;
   const d=pts.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
   const last=pts[pts.length-1],col=last>=0?'var(--good)':'var(--bad)';
   return `<svg class="plc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Running profit over ${ss.length} sessions, now ${money({cur},last,true)}">
@@ -1347,8 +1347,8 @@ function plChart(ss,cur){
     <path d="${d}L${x(pts.length-1)},${y(0)}L${x(0)},${y(0)}Z" fill="${col}" opacity=".12"/>
     <path d="${d}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>
     <circle cx="${x(pts.length-1)}" cy="${y(last)}" r="4.5" fill="${col}"/>
-    <text x="${W-P}" y="${Math.max(14,y(mx)+12)}" text-anchor="end" font-size="11" fill="var(--muted)">${money({cur},mx,true)}</text>
-    ${mn<0?`<text x="${W-P}" y="${H-P-2}" text-anchor="end" font-size="11" fill="var(--muted)">${money({cur},mn,true)}</text>`:''}
+    <text x="${P}" y="14" text-anchor="start" font-size="11" font-weight="700" fill="var(--muted)">High ${money({cur},mx,true)}</text>
+    ${mn<0?`<text x="${P}" y="${H-6}" text-anchor="start" font-size="11" font-weight="700" fill="var(--muted)">Low ${money({cur},mn,true)}</text>`:''}
   </svg>`;
 }
 function rPL(){
@@ -1358,7 +1358,7 @@ function rPL(){
   let html=header('Profit & loss','Your cash game sessions',`<button class="icon-btn" data-a="go" data-v="list" aria-label="Back">${I.back}</button>`);
   const A=DB.active;
   if(A)html+=`<div class="banner"><div><b>Playing at ${esc(A.venue||'the table')} · ${fmtDur(Date.now()-A.start)}</b>${A.sb}/${A.bb} ${gShort(A.game)} · in for ${money({cur},num(A.buyin))}</div><button data-a="rebuy">+ Rebuy</button><button data-a="cashout">Cash out</button></div>`;
-  html+=`<div class="tiles"><div class="tile ${net>=0?'':'down'}"><span>Net</span><b class="${net>=0?'pos':'neg'}">${money({cur},net,true)}</b></div><div class="tile"><span>Hourly</span><b>${hrs?money({cur},net/hrs,true):'–'}</b></div><div class="tile"><span>Hours</span><b>${Math.round(hrs*10)/10}</b></div><div class="tile"><span>bb / hr</span><b>${bbh?(Math.round(bbw/bbh*10)/10):'–'}</b></div></div>`;
+  html+=`<div class="tiles"><div class="tile ${net>=0?'':'down'}"><span>Net</span><b class="${net>=0?'pos':'neg'}">${money({cur},net,true)}</b></div><div class="tile"><span>Hourly</span><b>${hrs?money({cur},Math.round(net/hrs),true):'–'}</b></div><div class="tile"><span>Hours</span><b>${Math.round(hrs*10)/10}</b></div></div>`;
   html+=`<div class="sec">${plChart(ss,cur)}</div>`;
   const uniq=fn=>[...new Set(DB.sessions.map(fn).filter(Boolean))];
   const frow=(k,vals,lab=v=>v)=>vals.length>1?`<div class="chips">${['',...vals].map(v=>`<button class="chip ${(f[k]||'')==v?'on':''}" data-a="setpf" data-v="${k}:${esc(v)}">${v?esc(lab(v)):(k=='venue'?'All locations':k=='game'?'All games':'All stakes')}</button>`).join('')}</div>`:'';
