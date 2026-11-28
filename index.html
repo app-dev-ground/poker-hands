@@ -449,6 +449,50 @@ summary::after{font-weight:700;color:var(--ink)}
 .tstick{position:sticky;top:var(--hh,62px);z-index:4;background:var(--bg);margin-top:-10px;padding:6px 0 4px;border-bottom:1.5px solid var(--line-2)}
 .tstick .hint{margin-bottom:0}
 .setup-table{margin-top:14px}
+/* ---- design audit pass ---- */
+input:not([type=checkbox]):not([type=radio]),select{min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;min-height:46px}
+input[type=date]{display:block;width:100%;line-height:1.25;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+input[type=date]::-webkit-calendar-picker-indicator{opacity:.6}
+select{padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:16px}
+.fields{gap:12px 10px}
+.fields label,.stacks label{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);gap:6px;min-width:0}
+.fields label input,.fields label select,.stacks label input{font-size:16px;font-weight:500;letter-spacing:0;text-transform:none}
+.fields label.chk{font-size:13px;letter-spacing:.02em;text-transform:none;font-weight:600}
+.stacks label.me{color:var(--accent)}
+.stats{align-items:center;gap:22px;margin:2px 0 14px}
+.stats span{display:flex;flex-direction:column;gap:4px;line-height:1}
+.stats b{line-height:.9}
+.stats i{font-style:normal;font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.top h1{min-width:0}
+.top h1 small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pad-tip{display:block;line-height:1.5}
+.pad-tip .mini{display:inline-flex;align-items:center;vertical-align:middle;margin:6px 0 0}
+.hero-sum .u{text-wrap:pretty}
+.cashbox{background:var(--surface);border:var(--bw) solid var(--edge);border-radius:16px;box-shadow:4px 4px 0 var(--accent);padding:14px 14px 12px;margin:4px 0 6px}
+.cashbox .lbl{margin-bottom:10px}
+.cash-in{display:flex;align-items:center;gap:8px}
+.cash-in span{font-family:var(--f-display);font-weight:700;font-size:34px;line-height:1}
+.cash-in input{font-family:var(--f-display);font-weight:700;font-size:34px;min-height:58px;padding:6px 12px;border:2px solid var(--edge)}
+.cash-net{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--muted)}
+.cash-net.pos{color:var(--good)}.cash-net.neg{color:var(--bad)}
+.sheet h3{margin-bottom:12px}
+.sheet details{margin-top:12px}
+.banner:has(button+button){flex-wrap:wrap}
+.banner:has(button+button) div{flex:1 1 100%}
+.banner:has(button+button) button{flex:1}
+.dock .row>.big.primary{flex:1.35}
+summary .muted{text-transform:none;letter-spacing:0;font-weight:500;font-size:13px;margin-left:auto;margin-right:12px}
+.big{white-space:nowrap}
+@media (max-width:380px){
+  .big{font-size:13.5px;letter-spacing:.07em;gap:6px}
+  .top h1{font-size:22px}
+  .top h1 small{letter-spacing:.08em;font-size:10px}
+  .top{gap:4px}
+  .top .icon-btn{width:40px}
+  .felt-wrap.compact{max-width:290px}
+  .stats{gap:16px}
+}
 .savebtn{width:auto;min-width:44px;padding:0 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:46px}
 .savebtn svg{width:20px;height:20px}
 .savebtn span{font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;line-height:1}
@@ -869,7 +913,7 @@ function rList(){
   if(DB.active)html+=`<button class="banner sessbar" data-a="pl"><div><b>Session · ${esc(DB.active.venue||'live')} · ${fmtDur(Date.now()-DB.active.start)}</b>In for ${money({cur:DB.settings.cur},num(DB.active.buyin))} · tap to rebuy or cash out</div></button>`;
   if(DB.draft&&DB.draft.hand)html+=`<div class="banner"><div><b>Unfinished hand</b>${esc(DB.draft.hand.heroPos||'')} ${DB.draft.hand.hero.map(cardTxt).join(' ')} · ${DB.draft.hand.actions.length} actions logged</div><button data-a="resume">Resume</button></div>`;
   const nf=activeFilters();
-  html+=`<div class="stats"><span><b>${shown.length}</b> hands</span>${cnt?`<span><b class="${net>=0?'pos':'neg'}">${money({cur},net,true)}</b> in these hands</span>`:''}<button class="txt-btn fbtn ${nf?'on':''}" data-a="filters">${I.filter} Filter${nf?' · '+nf:''}</button></div>`;
+  html+=`<div class="stats"><span><b>${shown.length}</b><i>${shown.length==1?'hand':'hands'}</i></span>${cnt?`<span><b class="${net>=0?'pos':'neg'}">${money({cur},net,true)}</b><i>net</i></span>`:''}<button class="txt-btn fbtn ${nf?'on':''}" data-a="filters">${I.filter} Filter${nf?' · '+nf:''}</button></div>`;
   html+=`<div class="chips" role="tablist">${tagSet.map(t=>`<button class="chip ${t==ui.f.tag?'on':''}" data-a="filter" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
   if(!shown.length)html+=all.length?`<div class="empty"><p>No hands match these filters.</p><button class="txt-btn" data-a="clear-f">Clear filters</button></div>`:`<div class="empty"><p><b>No hands yet</b></p><p>Tap <b>New hand</b> after a spot you want to study, or <b>Quick</b> to jot it down in 10 seconds and finish later.</p></div>`;
   // group by session: same day + venue
@@ -1339,26 +1383,30 @@ function rPL(){
   setDock(`<div class="row"><button class="big ghost" style="flex:0 0 42%" data-a="addsess">Add past</button>${A?`<button class="big primary" data-a="cashout">Cash out</button>`:`<button class="big primary" data-a="startsess">Start session</button>`}</div>`);
 }
 function sessForm(s,title,okAct){
-  const vs=venues(),d=new Date(s.ts),iso=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
-  openModal(`<h3>${title}</h3><div class="fields">
+  const vs=venues(),d=new Date(s.ts),iso=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10),co=okAct=='savesess-active',cur=DB.settings.cur||'$';
+  const cashBox=co?`<div class="cashbox"><label class="lbl" for="s-cashout">How much did you cash out?</label><div class="cash-in"><span>${esc(cur)}</span><input id="s-cashout" inputmode="decimal" placeholder="0" value="${s.cashout??''}" data-buyin="${num(s.buyin)||0}" autocomplete="off"></div><p class="cash-net" id="s-cashnet">${s.buyin?'Bought in '+money({cur},num(s.buyin)):'No buy-in recorded'}${s.hours?' · '+s.hours+' h':''}</p></div>`:'';
+  openModal(`<h3>${title}</h3>${cashBox}${co?'<details class="sec"><summary>Session details</summary>':''}<div class="fields">
     <label style="grid-column:1/-1">Casino / location<input id="s-venue" list="venuelist" value="${esc(s.venue||'')}" placeholder="e.g. Aria"><datalist id="venuelist">${vs.map(v=>`<option value="${esc(v)}">`).join('')}</datalist></label>
     <label>Date<input id="s-date" type="date" value="${iso}"></label>
     <label>Game<select id="s-game">${Object.keys(GAMES).filter(g=>!GAMES[g].hidden||s.game==g).map(g=>`<option value="${g}" ${s.game==g?'selected':''}>${gShort(g)}</option>`).join('')}</select></label>
     <label>Small blind<input id="s-sb" inputmode="decimal" value="${s.sb}"></label>
     <label>Big blind<input id="s-bb" inputmode="decimal" value="${s.bb}"></label>
-    <label>Total buy-in<input id="s-buyin" inputmode="decimal" value="${s.buyin??''}" placeholder="incl. rebuys"></label>
-    <label>Cash-out<input id="s-cashout" inputmode="decimal" value="${s.cashout??''}"></label>
+    <label>Total buy-in<input id="s-buyin" inputmode="decimal" ${s._auto?'data-auto="1"':''} value="${s.buyin??''}" placeholder="incl. rebuys"></label>
+    ${co?'':`<label>Cash-out<input id="s-cashout" inputmode="decimal" value="${s.cashout??''}"></label>`}
     <label>Hours played<input id="s-hours" inputmode="decimal" value="${s.hours??''}"></label>
     <label style="grid-column:1/-1">Notes<input id="s-notes" value="${esc(s.notes||'')}" placeholder="Table was soft, left tilted…"></label>
-  </div><div class="row" style="margin-top:12px">${s.id&&DB.sessions.some(x=>x.id==s.id)?`<button class="big ghost danger" data-a="delsess" data-v="${s.id}">${ui.confirmDelS?'Tap again':'Delete'}</button>`:`<button class="big ghost" data-a="modal-close">Cancel</button>`}<button class="big primary" data-a="${okAct}" data-v="${s.id||''}">Save</button></div>`);
+  </div>${co?'</details>':''}<div class="row" style="margin-top:14px">${s.id&&DB.sessions.some(x=>x.id==s.id)?`<button class="big ghost danger" data-a="delsess" data-v="${s.id}">${ui.confirmDelS?'Tap again':'Delete'}</button>`:`<button class="big ghost" data-a="modal-close">Cancel</button>`}<button class="big primary" data-a="${okAct}" data-v="${s.id||''}">${co?'Save session':'Save'}</button></div>`);
+  if(co){const el=document.getElementById('s-cashout');if(el){el.focus();el.select&&el.select()}}
 }
+document.addEventListener('input',e=>{const t=e.target;if(t.id=='s-buyin')delete t.dataset.auto;if(t.id=='s-bb'){const b=document.getElementById('s-buyin');if(b&&b.dataset.auto){const v=num(t.value);b.value=v?String(Math.round(v*100*100)/100):''}}});
+document.addEventListener('input',e=>{if(e.target.id!='s-cashout'||!e.target.dataset.buyin&&e.target.dataset.buyin!=='0')return;const o=document.getElementById('s-cashnet');if(!o)return;const bi=+e.target.dataset.buyin,v=e.target.value.trim(),cur=DB.settings.cur||'$';if(v===''){o.textContent=bi?'Bought in '+money({cur},bi):'';o.className='cash-net';return}const n=num(v)-bi;o.textContent=(n>=0?'Up ':'Down ')+money({cur},Math.abs(n))+' for the session';o.className='cash-net '+(n>=0?'pos':'neg')});
 function readSessForm(base){
   const g=id=>document.getElementById(id).value,dt=g('s-date');
-  const o=Object.assign({},base,{venue:g('s-venue').trim(),game:g('s-game'),sb:num(g('s-sb')),bb:num(g('s-bb')),buyin:num(g('s-buyin')),cashout:num(g('s-cashout')),hours:num(g('s-hours')),notes:g('s-notes')});
+  const o=Object.assign({},base,{_auto:undefined,venue:g('s-venue').trim(),game:g('s-game'),sb:num(g('s-sb')),bb:num(g('s-bb')),buyin:num(g('s-buyin')),cashout:num(g('s-cashout')),hours:num(g('s-hours')),notes:g('s-notes')});
   if(dt){const [y,m,d]=dt.split('-').map(Number);const old=new Date(base.ts||Date.now());o.ts=new Date(y,m-1,d,old.getHours(),old.getMinutes()).getTime()}
   return o;
 }
-function newSess(){const s=DB.settings;return {id:uid(),ts:Date.now(),venue:s.venue||'',game:s.game,sb:s.sb,bb:s.bb,buyin:'',cashout:'',hours:'',notes:''}}
+function newSess(){const s=DB.settings;return {id:uid(),ts:Date.now(),venue:s.venue||'',game:s.game,sb:s.sb,bb:s.bb,buyin:num(s.bb)?num(s.bb)*100:'',_auto:1,cashout:'',hours:'',notes:''}}
 const PL={
   pl:()=>{view='pl';render();scrollTo(0,0)},
   setpf:v=>{const i=v.indexOf(':');ui.pf=ui.pf||{};ui.pf[v.slice(0,i)]=v.slice(i+1);rPL()},
@@ -1368,7 +1416,7 @@ const PL={
   startsess:()=>{const s=DB.settings;openModal(`<h3>Start a session</h3><div class="fields">
     <label style="grid-column:1/-1">Casino / location<input id="s-venue" list="venuelist" value="${esc(s.venue||'')}"><datalist id="venuelist">${venues().map(v=>`<option value="${esc(v)}">`).join('')}</datalist></label>
     <label>Game<select id="s-game">${Object.keys(GAMES).filter(g=>!GAMES[g].hidden).map(g=>`<option value="${g}" ${s.game==g?'selected':''}>${gShort(g)}</option>`).join('')}</select></label>
-    <label>Buy-in<input id="s-buyin" inputmode="decimal" value="${s.heroStack||''}"></label>
+    <label>Buy-in · 100bb<input id="s-buyin" inputmode="decimal" data-auto="1" value="${num(s.bb)?num(s.bb)*100:''}"></label>
     <label>Small blind<input id="s-sb" inputmode="decimal" value="${s.sb}"></label><label>Big blind<input id="s-bb" inputmode="decimal" value="${s.bb}"></label>
   </div><div class="row" style="margin-top:12px"><button class="big ghost" data-a="modal-close">Cancel</button><button class="big primary" data-a="startsess-ok">Start</button></div>`)},
   'startsess-ok':()=>{const g=id=>document.getElementById(id).value;DB.active={start:Date.now(),venue:g('s-venue').trim(),game:g('s-game'),sb:num(g('s-sb')),bb:num(g('s-bb')),buyin:num(g('s-buyin'))};Object.assign(DB.settings,{venue:DB.active.venue,game:DB.active.game,sb:DB.active.sb,bb:DB.active.bb});save();document.getElementById('modal').hidden=true;toast('Session started');render()},
