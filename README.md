@@ -10,7 +10,18 @@ A phone-first web app for logging live poker hands at the table, so you can revi
 - NLHE, PLO, PLO5 and Double Board PLO
 - Tags, notes, filters, session grouping, step-through replay
 - Export: PokerStars-format hand history (GTO Wizard, trackers) and a solver-spot summary (PioSOLVER, GTO+)
-- Works offline; hands are stored only on your device (use Settings → Copy backup)
+- Works offline; hands are stored on your device (use Settings → Copy backup)
+- Optional account: sign up in Settings to save hands to the cloud and see them on every device you sign in on
 
 ## Development
 `app.html` is the whole app (HTML, CSS and JS in one file). Run `python3 build.py` to regenerate `index.html`, which adds the page head, manifest and offline service worker for GitHub Pages.
+
+## Accounts and cloud saving (Supabase)
+Accounts are optional and off until the app is pointed at a Supabase project. Without one, everything stays on the device as before.
+
+1. Create a free project at https://supabase.com (any region near you).
+2. SQL Editor → New query → paste `supabase/schema.sql` → Run.
+3. Authentication → URL Configuration: set **Site URL** to `https://app-dev-ground.github.io/poker-hands/` and add the same URL under **Redirect URLs** (used by the confirm-email and reset-password links).
+4. Project Settings → API: copy the **Project URL** and the **anon / publishable key** into `CLOUD_CFG` near the end of `app.html`, then run `python3 build.py`. Both values are public by design; row-level security keeps each account's data private. Never put the `service_role` / secret key in the app.
+
+How it syncs: each hand, session and the settings are one row in `records`. The device keeps working offline and queues changes; when online it uploads them, then downloads anything newer from your other devices. If two devices edit the same hand, the most recent edit wins. On first sign-in the app asks before uploading hands already on the device. Signing out removes the account's hands from that device (they stay in the account).
