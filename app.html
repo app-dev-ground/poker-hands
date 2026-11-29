@@ -1094,14 +1094,45 @@ function rSetup(){
 
 /* ---- quick capture ---- */
 /* ---- text entry: read a hand typed in plain words (all on-device, no network) ---- */
+/* typo-tolerant: fix near misses of poker words ("kigns", "turm", "spaeds", "cuttoff") */
+const TYPO_VOCAB='flop flops turn river preflop spades spade hearts heart diamonds diamond clubs club button cutoff hijack lojack dealer small blind blinds pocket pockets suited offsuit villain opponent showed shoved folded folds called calls raised raises raise reraise reraised checked checks check jammed limped limps bets betting straddle effective behind aces kings queens jacks nines eights sevens sixes fives fours threes deuces king queen jack three seven eight nine four five rainbow monotone everyone around turned rivered flopped showdown chopped flush straight'.split(' ');
+const TYPO_OK=new Set('kind kinds fine fire file nice seen show shows best heard space spare spaces spice flip flips flap flow flows plop food told tall cell ball fall hall wall well bell rest then than them they there threw those these cheek chuck rivet rider liver diver rover riser tern torn tune tuna burn fold folk cold gold hold bold sold mold rise rain chose chase kink kong sing ring wing thing sick sock slick flat ship shot spot stack black track crack sixth fifth forth fourth fort free tree card cards hand hands acts ages sizes fixes teens terms text test tent smell stall bland blond clue clues shower caller sever queer foul none mine line pour tour five nine four kings checker turns calm call fives heats beats heads'.split(' '));
+function dl1(a,b){if(Math.abs(a.length-b.length)>1)return false;let i=0;while(i<a.length&&i<b.length&&a[i]==b[i])i++;if(i==a.length&&i==b.length)return true;
+  return a.slice(i+1)==b.slice(i+1)||a.slice(i+1)==b.slice(i)||a.slice(i)==b.slice(i+1)||(a[i]==b[i+1]&&a[i+1]==b[i]&&a.slice(i+2)==b.slice(i+2))}
+function fixTypos(t){return t.replace(/[a-z]{4,}/g,w=>{if(TYPO_OK.has(w)||TYPO_VOCAB.includes(w))return w;let c=TYPO_VOCAB.filter(v=>v.length>=4&&v.slice(0,w.length<6?2:1)==w.slice(0,w.length<6?2:1)&&dl1(w,v));
+  if(c.length>1){const sub=(x,y)=>{let j=0;for(const ch of y)if(ch==x[j])j++;return j==x.length};const c2=c.filter(v=>sub(w,v)||sub(v,w));if(c2.length)c=[c2.sort((a,b)=>Math.abs(a.length-w.length)-Math.abs(b.length-w.length)||b.length-a.length)[0]]}
+  return c.length==1?c[0]:w})}
 function parseHandText(raw){
   const SW={spade:'s',spades:'s',heart:'h',hearts:'h',diamond:'d',diamonds:'d',club:'c',clubs:'c','♠':'s','♥':'h','♦':'d','♣':'c'};
   const RK='akqjt98765432';
-  const LV=/^\s*(?:then\s+|and\s+|so\s+)?(?:folds?|folded|calls?|called|checks?|checked|bets?|raised?|raises|re-?raised?|3-?bets?|4-?bets?|5-?bets?|shoves?|shoved|jams?|jammed|limps?|limped|opens?|opened|went all|go all|all.?in)\b/i;
-  raw=String(raw||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>LV.test(l)?'i '+l.replace(/^\s*(?:then|and|so)\s+/i,''):l).join(' ; ');
-  let t=' '+String(raw||'').toLowerCase().replace(/[♠♥♦♣]/g,m=>' '+SW[m]+' ').replace(/[’`]/g,"'").replace(/\s+/g,' ')+' ';
+  raw=String(raw||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean).join(' ; ');
+  let t=' '+raw.toLowerCase().replace(/(10|[akqjt2-9])\s*([♠♥♦♣])/g,(m,r,x)=>r+SW[x]+' ').replace(/[♠♥♦♣]/g,m=>' '+SW[m]+' ').replace(/[’`]/g,"'").replace(/\s+/g,' ')+' ';
   // casual filler that never carries card info
-  t=t.replace(/\b(?:rn|tho|tbh|ngl|lol|lmao|idrm|idr|idk|iirc|imo|prob|probs|probably|kinda|sorta|honestly|literally|basically|like|um+|uh+)\b/g,' ').replace(/\(|\)/g,' , ').replace(/\s+/g,' ');
+  t=t.replace(/\b(?:rn|tho|tbh|ngl|lol|lmao|idrm|idr|idk|iirc|imo|prob|probs|probably|kinda|sorta|honestly|literally|basically|like|um+|uh+|lowkey|highkey|bro|bruh|dude,)\b/g,' ').replace(/\(|\)/g,' , ').replace(/\s+/g,' ');
+  t=fixTypos(t);
+  // slang names for hands
+  [[/\b(?:pocket )?(?:rockets|bullets|american airlines|aa's)\b/g,'pocket aces'],[/\b(?:pocket )?(?:cowboys|king kong)\b/g,'pocket kings'],[/\b(?:pocket )?(?:ladies|cowgirls)\b/g,'pocket queens'],
+   [/\b(?:pocket )?(?:fish ?hooks|hooks)\b/g,'pocket jacks'],[/\b(?:pocket )?dimes\b/g,'pocket tens'],[/\b(?:pocket )?snowmen\b/g,'pocket eights'],[/\b(?:pocket )?(?:hockey|walking) sticks\b/g,'pocket sevens'],
+   [/\broute 66\b/g,'pocket sixes'],[/\b(?:pocket )?nickels\b/g,'pocket fives'],[/\b(?:pocket )?sailboats\b/g,'pocket fours'],[/\b(?:pocket )?crabs\b/g,'pocket threes'],[/\b(?:pocket )?ducks\b/g,'pocket deuces'],
+   [/\bbig slick\b/g,'ak'],[/\bbig chick\b/g,'aq'],[/\blittle slick\b/g,'a2'],
+  // shorthand for actions
+   [/\b([345])b(?:et)?s?\b|\b([345])!/g,(m,a,b)=>(a||b)+'bet'],[/\b([345])\s+bet(s|ted|ting)?\b/g,'$1bet'],
+   [/\bx\s*[\/-]\s*r(?:aises?|aised)?\b|\bxr\b|\bcheck[ -]?rais(?:es|ed|e)\b/g,'checks and raises'],[/\bx\s*[\/-]\s*c\b/g,'checks and calls'],[/\bx\s*[\/-]\s*f\b/g,'checks and folds'],
+   [/\bc[ -]?bet(?:s|ted|ting)?\b|\bcontinuation bet(?:s|ted)?\b/g,'bet'],[/\b(?:donk(?:s|ed)?|leads?|led|stabs?|stabbed|barrel(?:s|ed|led)?|fires?|fired|potted)\b(?= (?:out )?(?:for |out )?\$?\d| it| pot| ,| \.|$)/g,'bet'],
+   [/\b(?:double|triple) barrel(?:ed|led)?\b/g,'bet'],[/\b(?:snap[ -]?)?(?:flat(?:s|ted)?|snap[ -]?call(?:s|ed)?|overcall(?:s|ed)?|complete(?:s|d)?)\b/g,'called'],[/\bsnap[ -]?called\b/g,'called'],
+   [/\b(?:iso(?:'?d|ed|s)?|isolated?|squeezed?|squeezes|min[ -]?raised?|min[ -]?clicked|min[ -]?click)\b/g,'raised'],
+   [/\b(?:ship(?:s|ped)?|rip(?:s|ped)?|pushe?(?:s|d)?|push|jams?|jammed|shoves?|shoved)(?: it| it in| all in| allin)?\b/g,m=>/^(ship|rip|push)/.test(m)?'shoved':m.replace(/ it.*| all.*/,'')],
+   [/\bmade it\b/g,'raised to'],[/\bmake it\b/g,'raise to'],[/\bbet out\b/g,'bet'],
+   [/(\$?)\b(\d+(?:\.\d+)?)k\b/g,(m,d,n,o,str)=>(d||n.includes('.')||/\b(?:won|win|lost|lose|up|down|shoved?|jammed|call(?:ed)?|bet|raised?|to|for|of|stack|had|with|a)\s*$/.test(str.slice(Math.max(0,o-14),o)))?String(Math.round(+n*1000)):m],[/\b(\d+(?:\.\d+)?)\s*(?:bucks|dollars|dollar|usd)\b/g,'$1'],[/(\d)\$/g,'$1'],
+   [/\botb\b/g,'on the button'],[/\b(?:on|in) the bu\b/g,'on the button'],[/\bep\b/g,'utg'],
+  ].forEach(([re,v])=>{t=t.replace(re,v)});
+  // "CO x, hero b 40, CO c": one-letter actions after a seat or a person
+  t=t.replace(/\b(utg ?\+ ?[12]|utg|mp|lj|hj|co|btn|button|sb|bb|hero|villain|he|she|they|i)\s+([xbcrf])(?=\s|,|\.|;|$)/g,(m,w,a)=>w+' '+{x:'checks',b:'bets',c:'calls',r:'raises',f:'folds'}[a]);
+  t=t.replace(/([.,;]\s*)x\s*,?\s*x\b/g,'$1everyone checks');
+  // a sentence or line that starts with an action word is you acting ("raise 8", "cbet 15 he folds")
+  t=t.replace(/(^\s*|[.,;:]\s*)(?:then\s+|and\s+|so\s+)?(?=(?:folds?|folded|calls?|called|checks?|checked|bets?|raised?|raises|re-?raised?|[345]-?bets?|shoves?|shoved|jams?|jammed|limps?|limped|opens?|opened)\b(?!\s*\?))/g,'$1i ');
+  t=t.replace(/\b(?:i |we )?check(?:ed|s)? (?:it )?down\b/g,'everyone checks down');
+  t=t.replace(/\s+/g,' ');
   const out={hero:[],board:[null,null,null,null,null],boardSeen:0,notes:[],acts:[],found:[]};
   // game, table size, stakes
   if(/double[ -]?board|\bdb ?plo\b/.test(t))out.game='DBPLO';else if(/\bplo\b|\bomaha\b/.test(t))out.game='PLO';else if(/\bhold ?'?em\b|\bnlh?e?\b/.test(t))out.game='NLHE';
@@ -1116,7 +1147,10 @@ function parseHandText(raw){
   const pmap=p=>{p=p.replace(/\s/g,'');return {utg1:'UTG+1','utg+1':'UTG+1',utg2:'UTG+2','utg+2':'UTG+2',utg:'UTG',mp:'MP',middleposition:'MP',lj:'LJ',lojack:'LJ',hj:'HJ',hijack:'HJ',co:'CO',cutoff:'CO',btn:'BTN',button:'BTN',dealer:'BTN',sb:'SB',smallblind:'SB',bb:'BB',bigblind:'BB',small:'SB',big:'BB'}[p]};
   if((m=t.match(new RegExp(`\\b(?:i'?m|i am|i was|me|hero|i)\\b[^.,;]{0,24}?\\b(?:on|in|at|from|the)\\s+(?:the\\s+)?(${PW})\\b`)))||(m=t.match(new RegExp(`\\b(?:hero|me)\\s*\\(?(${PW})\\b`)))||(m=t.match(new RegExp(`\\b(${PW})\\s*\\(?(?:hero|me)\\b`))))out.pos=pmap(m[1]);
   else if((m=t.match(new RegExp(`^\\s*(?:had\\s+|with\\s+)?(?:pocket\\s+)?(?:[a-z0-9]{1,6})(?:\\s*(?:suited|offsuit|s|o)(?![a-z]))?\\s+(?:in\\s+|on\\s+|from\\s+|at\\s+)?(?:the\\s+)?(${PW})\\b`)))&&!/^\s*(?:i|im|i'm|me|hero|he|she|they|it)\s/.test(t))out.pos=pmap(m[1]);
-  else if((m=t.match(new RegExp(`\\b(?:on|in|from|at)\\s+the\\s+(${PW})\\b`))))out.pos=pmap(m[1]);
+  else if((m=t.match(new RegExp(`^\\s*(?:i'?m\\s+|i am\\s+)?(?:in |on |at |from )?(?:the )?(${PW})\\s*(?:with|w\\/|holding|,|:|-)\\s`))))out.pos=pmap(m[1]);
+  else if((m=t.match(new RegExp(`^\\s*(?:had\\s+|with\\s+)?(?:pocket\\s+)?(?:[a-z0-9]{1,6})(?:\\s*(?:suited|offsuit|s|o)(?![a-z]))?\\s*;\\s*(${PW})\\s*(?:;|,|$)`))))out.pos=pmap(m[1]);
+  else if((m=t.match(new RegExp(`(?:\\b(?:had|have|with|holding|dealt|picked up)|[.;:])\\s+(?:pocket\\s+)?(?:[a-z0-9]{1,5}|(?:${'ace|king|queen|jack|ten|nine|eight|seven|six|five|four|three|trey|two|deuce'})(?:e?s)?)(?:\\s*(?:suited|offsuit|s|o)(?![a-z]))?\\s+(?:in |on |at |from )?(?:the )?(${PW})\\b`))))out.pos=pmap(m[1]);
+  else if((m=t.match(new RegExp(`\\b(?:on|in|from|at)\\s+(?:the\\s+)?(${PW})\\b`))))out.pos=pmap(m[1]);
   // card reading helpers
   const SUITW='spades?|hearts?|diamonds?|clubs?';
   const RW={ace:'a',king:'k',queen:'q',jack:'j',ten:'t',nine:'9',eight:'8',seven:'7',six:'6',five:'5',four:'4',three:'3',trey:'3',two:'2',deuce:'2'};
@@ -1132,6 +1166,8 @@ function parseHandText(raw){
       let fm=s.slice(i).match(cards.length?new RegExp(`^(?:\\s|,|-|and|&|then|(?<=and\\s)an?\\s+(?=(?:${WORDS}|10|[akqjt2-9])\\b))+`):/^(?:\s|,|:|-|comes?|came|is|was|are|were|had|has|showed|shows|out|on|the|of|with|then|basically|board|card|cards)*/);
       // "2 spades and a J": two cards of that suit, ranks unknown (but "two clubs: 9c 7d 2c" is just a count)
       {const cm=s.slice(i+(fm?fm[0].length:0)).match(new RegExp(`^(two|three|2|3)\\s+(${SUITW})\\b(?!\\s*:)`));if(cm){i+=(fm?fm[0].length:0)+cm[0].length;const n=/2|two/.test(cm[1])?2:3;for(let k=0;k<n&&cards.length<max;k++)cards.push('x'+SW[cm[2]]);continue}}
+      // "2 9s", "two nines", "a pair of 4s": that many cards of one rank
+      {const off=fm?fm[0].length:0,pm=s.slice(i+off).match(new RegExp(`^(two|three|2|3|a pair of|pair of)\\s+(${WORDS}|10|[akqjt2-9])(?:e?s|'s)(?![a-z])`));if(pm&&max-cards.length>=(/3|three/.test(pm[1])?3:2)){i+=off+pm[0].length;const n=/3|three/.test(pm[1])?3:2;for(let k=0;k<n;k++)cards.push(rk(pm[2])+'x');continue}}
       fm=s.slice(i).match(cards.length?new RegExp(`^(?:\\s|,|-|and|&|then|(?<=and\\s)an?\\s+(?=(?:${WORDS}|10|[akqjt2-9])\\b))+`):filler);if(fm)i+=fm[0].length;
       const rest=s.slice(i);const mm=rest.match(CARD);if(!mm)break;
       // "two hearts" / "3 spades" is a count of suits, not a card
@@ -1151,10 +1187,16 @@ function parseHandText(raw){
   // hero hand
   const HK=/\b(?:i (?:had|have|hold|held|got|get|was dealt|picked up|pick up|look down at|looked down at|was holding|limped|opened|raised|called) (?=pocket\b|a pair\b|an? |aces\b|kings\b|queens\b|jacks\b|ace\b|king\b|queen\b|jack\b|ten\b|nine\b|eight\b|seven\b|six\b|five\b|four\b|three\b|trey\b|two\b|deuce\b|10|[akqjt2-9](?=[^a-z]|[akqjt2-9]|[shdc](?:[^a-z]|[akqjt2-9]|$)))|holding|hole cards?(?: are| were)?|my (?:hand|cards)(?: is| was| are| were)?|dealt|hero (?:has|had|holds))\b/;
   let hs=null;
-  if((m=t.match(/^\s*(?:had|have|holding|got|dealt)\s+/))||(m=t.match(HK)))hs=t.slice(m.index+m[0].length);
-  else if((m=t.match(new RegExp(`\\b(?:with|w\\/)\\s+(?=(?:pocket|${WORDS}|10|[akqjt2-9])\\b)`))))hs=t.slice(m.index+m[0].length);
+  const HAND_AHEAD=`(?=(?:pocket|a pair|pair|${WORDS}|10|[akqjt2-9])(?:[shdc]|e?s|\\b|[akqjt2-9]|\\s*(?:10|[akqjt2-9])))`;
+  const SEATW='utg ?\\+ ?[12]|utg1|utg2|utg|mp|lj|hj|co|btn|button|dealer|sb|bb|small blind|big blind|small|big|hijack|lojack|cutoff';
+  if(/^\s*(?:pocket|a pair of|pair of)\s+/.test(t))hs=t;
+  else if((m=t.match(new RegExp(`^\\s*(?:i'?m\\s+|i am\\s+)?(?:in |on |at |from )?(?:the )?(?:${SEATW})\\s*(?:with|w\\/|holding|,|:|-)\\s*${HAND_AHEAD}`))))hs=t.slice(m.index+m[0].length);
+  else if((m=t.match(/^\s*((?:10|[akqjt2-9])(?:[shdc])?\s*-?\s*(?:10|[akqjt2-9])[shdco]?)(?![a-z0-9])/)))hs=t;
+  else if((m=t.match(new RegExp(`^\\s*(?:${WORDS})[\\s-]+(?:${WORDS})\\b`))))hs=t;
   else if(/^\s*(?:pocket\s+)?(?:aces|kings|queens|jacks|tens|nines|eights|sevens|sixes|fives|fours|threes|treys|twos|deuces)\b/.test(t))hs=t;
-  else if((m=t.match(/^\s*((?:10|[akqjt2-9])(?:[shdc])?\s*(?:10|[akqjt2-9])[shdco]?\b)/)))hs=t; // starts with a hand like "AKs ..."
+  else if((m=t.match(new RegExp(`(?:[.;:]\\s*)((?:pocket\\s+)?(?:(?:10|[akqjt2-9])[shdc]?\\s*(?:10|[akqjt2-9])[shdco]?|(?:${WORDS})(?:e?s)))\\s+(?:in |on |at |from )?(?:the )?(?:${SEATW})\\b`))))hs=t.slice(m.index+m[0].indexOf(m[1]));
+  else if((m=t.match(/^\s*(?:had|have|holding|got|dealt)\s+/))||(m=t.match(HK))||(m=t.match(new RegExp(`(?:^\\s*|[.,;]\\s*)(?:picked up|pick up|got dealt|was dealt|dealt|look(?:ed)? down at|holding|had)\\s+${HAND_AHEAD}`))))hs=t.slice(m.index+m[0].length);
+  else{const wr=new RegExp(`\\b(?:with|w\\/)\\s+${HAND_AHEAD}`,'g');let wm;while((wm=wr.exec(t))){if(/\b(?:he|she|they|villain|opp(?:onent)?|guy|\w+ (?:calls|called|shoves|shoved|jams|jammed|wins|won|bets|raises))\s+(?:\w+\s+){0,2}$/.test(t.slice(Math.max(0,wm.index-30),wm.index))&&!/\b(?:i|hero)\s+(?:\w+\s+){0,2}$/.test(t.slice(Math.max(0,wm.index-20),wm.index)))continue;hs=t.slice(wm.index+wm[0].length);break}}
   if(hs){
     const g=out.game=='PLO'||out.game=='DBPLO'?4:2;const rh=readHand(hs,g,'Your hand');out.hero=rh.cards;if(rh.note)out.notes.push(rh.note);
     if(out.hero.length)out.found.push('hero')}
@@ -1171,8 +1213,9 @@ function parseHandText(raw){
   for(const [name,re,at,k] of st){const mm=t.match(re);if(!mm)continue;streetAt.push([name,mm.index]);const after=t.slice(mm.index+mm[0].length);
     if(k==1&&HEDGE.test(after)){out.board[at]='xx';out.boardSeen=Math.max(out.boardSeen,at+1);const g2=after.slice(0,60).match(new RegExp(`(?:either|maybe|possibly|think)\\s+(?:it was\\s+|a\\s+|an\\s+)?(${WORDS}|10|[akqjt2-9])(?![a-z])`));out.notes.push(`${name[0].toUpperCase()+name.slice(1)} not sure${g2?', maybe a '+up(rk(g2[1])+'x')[0].replace('T','10'):''}`);continue}
     const r=readCards(after,k);r.cards.forEach((c,j)=>out.board[at+j]=c);if(r.cards.length){out.boardSeen=Math.max(out.boardSeen,at+k);out.found.push(name)}else out.boardSeen=Math.max(out.boardSeen,at+k)}
+  if(!out.board[0]&&(m=t.match(/\bflopped\b[^.;]*?\bon (?:a |an |the )?/))){const r=readCards(t.slice(m.index+m[0].length),3);if(r.cards.length==3){r.cards.forEach((c,j)=>out.board[j]=c);out.boardSeen=Math.max(out.boardSeen,3);out.found.push('flop');streetAt.push(['flop',m.index]);streetAt.sort((a,b)=>a[1]-b[1])}}
   // "board was Q 7 2 K 3": the whole run-out at once
-  if((m=t.match(/\b(?:board|run ?out|runout)\b(?:\s+(?:was|is|ran|came|read|reads|went))?(?:\s+out)?/))){const r=readCards(t.slice(m.index+m[0].length),5);if(r.cards.length>=3){r.cards.forEach((c,j)=>{if(!out.board[j]||out.board[j]=='xx')out.board[j]=c});out.boardSeen=Math.max(out.boardSeen,r.cards.length);if(!streetAt.length)streetAt.push(['flop',m.index])}}
+  if((m=t.match(/\b(?:board|run ?out|runout|ran out|ran it out)\b(?:\s+(?:was|is|ran|came|read|reads|went))?(?:\s+out)?/))){const r=readCards(t.slice(m.index+m[0].length),5);if(r.cards.length>=3){r.cards.forEach((c,j)=>{if(!out.board[j]||out.board[j]=='xx')out.board[j]=c});out.boardSeen=Math.max(out.boardSeen,r.cards.length);if(!streetAt.length)streetAt.push(['flop',m.index])}}
   // "a 3 came out on the turn", "ace on the river"
   {const bre=new RegExp(`(?:^|[\\s,])(${WORDS}|10|[akqjt2-9])(?:e?s)?(?:\\s+of\\s+(${SUITW})|([shdc]))?\\s+(?:(?:came|comes|hit|hits|fell|falls|peeled|peels|rolled|rolls|dropped|drops|out|off|showed up|shows up|landed|lands)\\s+)*on\\s+the\\s+(turn|river)\\b`,'g');let bm;
     while((bm=bre.exec(t))){const at=bm[4]=='turn'?3:4;if(out.board[at])continue;const c=rk(bm[1])+(bm[2]?SW[bm[2]]:bm[3]||'x');out.board[at]=c;out.boardSeen=Math.max(out.boardSeen,at+1);if(!out.found.includes(bm[4]))out.found.push(bm[4])}}
@@ -1186,16 +1229,17 @@ function parseHandText(raw){
   // "he hit the ace" / "I rivered a 7": a later street brought that card
   if((m=t.match(new RegExp(`\\b(he|she|they|villain|i|you)\\s+(hit|hits|rivered|turned|spiked|caught|got|binked|sucked out with)\\s+(?:the|an?|his|her|my|another|a second)?\\s*(${WORDS}|10|[akqjt2-9])(?:e?s)?(?![a-z])`)))&&out.boardSeen>=3){
     const at=m[2]=='rivered'?4:m[2]=='turned'?3:(!out.board[3]||out.board[3]=='xx')?3:4,c=rk(m[3])+'x';
-    if(!out.board[at]||out.board[at]=='xx'){out.board[at]=c;out.boardSeen=Math.max(out.boardSeen,at+1);if(!/rivered|turned/.test(m[2]))out.notes.push(`${up(c)[0].replace('T','10')} came on the turn or river`)}
+    if((!out.board[at]||out.board[at]=='xx')&&!out.board.slice(3).some(x=>x&&x[0]==c[0])){out.board[at]=c;out.boardSeen=Math.max(out.boardSeen,at+1);if(!/rivered|turned/.test(m[2]))out.notes.push(`${up(c)[0].replace('T','10')} came on the turn or river`)}
     if(/^(he|she|they|villain)$/.test(m[1]))out.villHit=true;else out.heroHit=true}
   // villain's cards: "he had AK", "villain showed kings", "the BTN tabled 99"
   {const VW=`he|she|they|villain|opp(?:onent)?|guy|dude|person|player|someone|somebody|other guy|${PW}`;
-   const vre=new RegExp(`\\b(${VW})\\s+(?:won with|wins with|win with|beat me with|beats me with|took it(?: down)? with|scooped(?: it)? with|had|has|showed|shows|shown|turned over|turns over|tabled|tables|flipped|flips|was holding|held|rolled over)\\s+`,'g');let vm;
+   const vre=new RegExp(`\\b(${VW})\\s+(?:called with|calls with|call with|shoved with|shoves with|jammed with|raised with|bet with|won with|wins with|win with|beat me with|beats me with|took it(?: down)? with|scooped(?: it)? with|had|has|showed|shows|shown|turned over|turns over|tabled|tables|flipped|flips|was holding|held|rolled over)\\s+`,'g');let vm;
    const g=out.game=='PLO'||out.game=='DBPLO'?4:2;
    while((vm=vre.exec(t))){let s3=t.slice(vm.index+vm[0].length).replace(/^(?:a\s+|an\s+|like\s+|the\s+)/,'');let cs=[];let pm;
      const rh=readHand(s3,g,'Villain');cs=rh.cards;
      if(cs.length>=2){out.vill={who:pmap(vm[1])||'Villain',cards:cs};if(rh.note)out.notes.push(rh.note);break}}
-   if(!out.vill&&out.vsVill)out.vill=out.vsVill}
+   if(!out.vill&&out.vsVill)out.vill=out.vsVill;
+   if(!out.vill&&out.hero.length&&(vm=t.match(/\b(?:vs\.?|versus|against|into)\s+(?:his|her|their|a|an|villain'?s?|the|some|pocket)?\s*/))){const rh=readHand(t.slice(vm.index+vm[0].length),g,'Villain');if(rh.cards.length>=2&&rh.cards.some(c=>c[0]!='x')){out.vill={who:'Villain',cards:rh.cards};if(rh.note)out.notes.push(rh.note)}}}
   if((m=t.match(new RegExp(`(?:maybe|might be|could be|think)?\\s*(?:the\\s+)?\\?\\s*(?:was|is|=|might be|could be|maybe)\\s+(?:a\\s+)?(${WORDS}|10|[akqjt2-9])(?![a-z])`))))out.notes.push(`Unknown card might be a ${up(rk(m[1])+'x')[0].replace('T','10')}`);
   if(/\b(?:one|1)\s+(?:of\s+)?(?:them|those|the cards|em|the flop)?\s*(?:was|is|were|matched|had)\s+(?:my|the same)\s+suit\b/.test(t))out.notes.push('One flop card was your suit');
   else if((m=t.match(/\b(two|three|2|3)\s+(?:of\s+)?(?:my|your)\s+suit\b/)))out.notes.push(`${/2|two/.test(m[1])?'Two':'Three'} board cards were your suit`);
@@ -1227,16 +1271,20 @@ function parseHandText(raw){
   if((m=t.match(/\b(?:i\s+)?(?:only\s+)?(?:had|have|with|got)\s+(?:only\s+)?\$?\s*(\d+(?:\.\d+)?)\s+(?:behind|left)\b/))){let inv=0;const last={};
     for(const a of acts)if(a.who=='You'&&a.at<m.index&&a.amt!=null&&a.act!='all-in')last[a.street]=Math.max(last[a.street]||0,a.amt);
     for(const k in last)inv+=last[k];out.heroStack=+m[1]+inv}
+  else if((m=t.match(/\b(\d+(?:\.\d+)?)\s*(bb\s*)?(?:effective|eff|deep)\b/))&&+m[1]>=10)out.heroStack=m[2]&&out.bb?+m[1]*out.bb:+m[1];
   else if((m=t.match(/\b(?:my stack|i had|i have|stack(?:ed)? (?:of|was|is))\s+(?:was\s+|is\s+|only\s+)?\$?\s*(\d+(?:\.\d+)?)\s*(?:effective|eff|deep|stack|total)?\b(?!\s*(?:\/|bb|big))/))&&+m[1]>=10&&/stack|effective|deep/.test(m[0]))out.heroStack=+m[1];
   if((m=t.match(new RegExp(`\\b(two|three|2|3)\\s+(${SUITW})\\b`)))&&!out.board.some(c=>c&&c[0]=='x'&&c[1]==SW[m[2]])){out.notes.push(`${m[1]} ${m[2]} on the board`)}
   if(/\brainbow\b/.test(t))out.notes.push('Rainbow flop');
   // result
-  if((m=t.match(/\b(?:won|win|wins|up|scooped|took down)\s+(?:a\s+)?(?:pot of\s+)?\$?\s*(\d+(?:\.\d+)?)/)))out.net=+m[1];
+  if((m=t.match(/(?:^|[\s,;])\+\s?\$?(\d+(?:\.\d+)?)(?=\s*(?:$|[.,;!]))/)))out.net=+m[1];
+  else if((m=t.match(/(?:^|[\s,;])[-−]\s?\$?(\d+(?:\.\d+)?)(?=\s*(?:$|[.,;!]))/)))out.net=-m[1];
+  else if((m=t.match(/\b(?:won|win|wins|up|scooped|took down)\s+(?:a\s+)?(?:pot of\s+)?\$?\s*(\d+(?:\.\d+)?)/)))out.net=+m[1];
   else if((m=t.match(/\b(?:lost|lose|loses|down)\s+\$?\s*(\d+(?:\.\d+)?)/)))out.net=-m[1];
   {const L=acts[acts.length-1],P=acts[acts.length-2];if(L&&L.who=='Rest'&&L.act=='fold'&&P&&P.who=='You'&&/bet|raise|all-in|open/.test(P.act))out.said='You won'}
   if(!out.said&&out.villHit)out.said='You lost';else if(!out.said&&out.heroHit)out.said='You won';
-  if(out.said){}else if(/\bi (?:won|scooped|took it down|took down the pot|shipped it)\b(?![^.]*\bbut\b)/.test(t)&&!/\bi thought i (?:won|had)/.test(t))out.said='You won';
-  else if(/\bi lost\b|\b(?:he|she|they|villain) (?:won|scooped|took it)\b|\bi (?:got|was) (?:counterfeited|outkicked|out-kicked)\b|\bthought i (?:won|had)\b|\bplayed\b/.test(t))out.said='You lost';
+  if(out.said){}else if(/\bi (?:won|win|scooped|took it down|took down the pot|took it|shipped it|held|hold up|held up)\b(?![^.]*\bbut\b)/.test(t)&&!/\bi thought i (?:won|had)/.test(t))out.said='You won';
+  else if(/\bi (?:lost|lose|lose it|lost it)\b|\b(?:he|she|they|villain) (?:won|scooped|took it)\b|\bi (?:got|was) (?:counterfeited|outkicked|out-kicked)\b|\bthought i (?:won|had)\b|\bplayed\b/.test(t))out.said='You lost';
+  if(!out.said){const lw=t.match(/(?:^|[.,;]\s*|\bdown\s+|\band\s+)(won|lost)\s*(?:it|the pot|the hand)?\s*(?:[.,;!]|$)/);if(lw)out.said=lw[1]=='won'?'You won':'You lost'}
   // fill unknown streets before the last one seen
   if(/\bchop(?:ped|s)?\b/.test(t)&&!out.boardSeen&&!/\bchop(?:ped|s)? (?:the )?pot\b/.test(t))out.chop=true;
   const bl=out.boardSeen;out.boardCards=out.board.slice(0,bl).map(c=>c||'xx');
@@ -1279,9 +1327,9 @@ function typedPreview(){
   if(r.notes.length)h+=row('Also',r.notes.map(esc).join(' · '));
   return h}
 function rType(){
-  let html=header('Type a hand','Write it how you would say it',`<button class="icon-btn" data-a="go" data-v="list" aria-label="Back">${I.back}</button>`);
-  html+=`<div class="sec"><textarea id="f-typed" class="typed" placeholder="e.g. I had K9 of spades on the button, flop QJ2, J2 are spades, river 6, 3 players, I fold when someone bets 90" autocomplete="off" autocapitalize="sentences">${esc(ui.typed||'')}</textarea>
-    <p class="pad-tip">Cards like <b>AKs</b>, <b>Ks 9s</b>, <b>K9 of spades</b> · streets with <b>flop</b>, <b>turn</b>, <b>river</b> · suits like <b>J2 are spades</b> · seats like <b>on the button</b> · stakes like <b>1/3</b> · <b>won 120</b> or <b>lost 80</b>.</p></div>`;
+  let html=header('Type a hand','Write it like you’d say it',`<button class="icon-btn" data-a="go" data-v="list" aria-label="Back">${I.back}</button>`);
+  html+=`<div class="sec"><textarea id="f-typed" class="typed" placeholder="e.g. I had K9 of spades on the button. Flop QJ2, J and 2 are spades. River 6. Someone bets 90 and I fold.&#10;&#10;Or one action per line:&#10;aces UTG&#10;raise 8&#10;hj 3bets 25&#10;i jam and he folds" autocomplete="off" autocapitalize="sentences">${esc(ui.typed||'')}</textarea>
+    <p class="pad-tip">Write it however you’d say it, in sentences or one action per line. Typos are OK. It understands cards (<b>AKs</b>, <b>K♠9♠</b>, <b>pocket jacks</b>, <b>rockets</b>), seats (<b>UTG+1</b>, <b>hj</b>, <b>button</b>, <b>small</b>), actions (<b>open</b>, <b>3b</b>, <b>flat</b>, <b>cbet</b>, <b>x/r</b>, <b>jam</b>), amounts (<b>$40</b>, <b>1.5k</b>, <b>300 effective</b>), and results (<b>won 120</b>, <b>−80</b>, <b>he had QQ</b>).</p></div>`;
   html+=`<div class="sec"><div class="lbl">What the app picked up</div><div class="tp-card" id="tp-prev">${typedPreview()}</div></div>`;
   app.innerHTML=html;
   setDock(`<button class="big primary" data-a="typed-use" ${(ui.typed||'').trim()?'':'disabled'}>Review &amp; fix →</button><p class="dock-note">Opens it filled in. Anything it missed you can tap to fix.</p>`);
@@ -1300,7 +1348,9 @@ function typedActions(h,acts,v0){
         if(S.street>sn)return null;
         if(pair.includes(S.actor)){D.actions.push({p:S.actor,t:n==0||S.rem(x)<=S.curBet-x.sInv+0.001?(n==0?'a':'c'):'c'});n++;continue}
         D.actions.push({p:S.actor,t:face?'f':'x'})}
-      if(n<2&&!sim(D).done)return null;continue}
+      if(n<2&&!sim(D).done)return null;
+      for(let k=0;k<12;k++){const S=sim(D);if(S.done||!S.actor||S.street!==sn||pair.includes(S.actor))break;const x=S.P[S.actor];D.actions.push({p:S.actor,t:S.curBet>x.sInv+0.001?'f':'x'})}
+      continue}
     if(a.who=='Rest'){const nx=acts[i+1];let g=0;
       while(g++<20){const S=sim(D);if(S.done||!S.actor||S.street!==sn||S.actor===h.heroPos)break;if(nx&&nx.who!='Rest'&&S.actor===seat(nx,S))break;const x=S.P[S.actor];D.actions.push({p:S.actor,t:S.curBet>x.sInv+0.001?'f':'x'})}
       continue}
@@ -1342,7 +1392,8 @@ function handFromText(raw){
     if(r.vill&&r.vill.who=='Villain'&&vSeat)r.vill.who=vSeat;
     const S=sim(h);
     if(!S.done||S.done=='showdown'){const live=alive(S).map(x=>x.pos),opp=live.filter(p=>p!==h.heroPos);
-      if(r.said=='You lost'&&opp.length==1){h.winners=[opp[0]];h.wManual=true}else if(r.said=='You won'){h.winners=[h.heroPos];h.wManual=true}
+      const said=r.said||(r.net<0?'You lost':r.net>0?'You won':null);
+      if(said=='You lost'&&opp.length==1){h.winners=[opp[0]];h.wManual=true}else if(said=='You won'){h.winners=[h.heroPos];h.wManual=true}
       if(h.winners.length&&phaseOf(h,S)=='board'&&!S.actor){if(h.board.length>=3)while(h.board.length<5)h.board.push('xx');else h.ended='early'}}}
   if(r.chop&&!(ta&&ta.length)){if(h.n>2&&(h.heroPos=='SB'||h.heroPos=='BB')){let g=0;while(g++<12){const S=sim(h);if(!S.actor||S.actor==='SB')break;h.actions.push({p:S.actor,t:'f'})}h.ended='chop';ta=h.actions}else{h.chopped=true;h.net='0';h._sign='c'}}
   const sm=ta&&ta.length?[]:typedSummary(r,cur),extra=[];
