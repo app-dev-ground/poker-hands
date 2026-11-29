@@ -526,7 +526,7 @@ summary .muted{text-transform:none;letter-spacing:0;font-weight:500;font-size:13
 .slot.repl .cd{outline:3px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* suited / offsuit */
-.so-row{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:-2px 0 10px;flex-wrap:wrap}
+.so-row{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:10px 0 2px;flex-wrap:wrap}
 .so-row>span{font-size:13px;color:var(--muted)}
 .so-seg{flex:0 0 auto}.so-seg button{padding:0 14px;min-height:36px;font-size:12px}
 .so-tag{display:inline-block;vertical-align:middle;margin-left:5px;font-family:var(--f-label,inherit);font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:2px 6px;border-radius:999px;border:1.5px solid currentColor;opacity:.85}
@@ -867,7 +867,8 @@ const I={
 function toast(msg,action,ms){const t=document.getElementById('toast');t.textContent=msg;t.classList.toggle('has-act',!!action);if(action){const b=document.createElement('button');b.className='toast-act';b.dataset.a=action.act;b.textContent=action.label;t.appendChild(b)}t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,ms||1800)}
 function setDock(html){if(!html){dock.hidden=true;dockIn.innerHTML='';document.body.style.paddingBottom='0';return}dock.hidden=false;dockIn.innerHTML=html;requestAnimationFrame(()=>document.body.style.paddingBottom=(dock.offsetHeight+12)+'px')}
 function autoFill(h){
-  if(!h)return [];const arrs=[h.hero,h.board,h.board2||[],...Object.values(h.shown||{})],filled=[];let changed=true;
+  if(!h)return [];
+  if(h.suit=='s'&&soAsk(h)){const k=h.hero.findIndex(full),u=h.hero.findIndex(c=>c&&c[0]!='x'&&c[1]=='x');if(k>=0&&u>=0&&!allUsed(h).includes(h.hero[u][0]+h.hero[k][1]))h.hero[u]=h.hero[u][0]+h.hero[k][1]}const arrs=[h.hero,h.board,h.board2||[],...Object.values(h.shown||{})],filled=[];let changed=true;
   while(changed){changed=false;const all=arrs.flat(),known=all.filter(full);
     for(const r of RANKS){const open=[];arrs.forEach(a=>a.forEach((c,i)=>{if(c==r+'x')open.push([a,i])}));
       if(open.length!=1)continue;const left=SUITS.filter(x=>!known.includes(r+x));
@@ -905,7 +906,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 const ENTRY=new Set(['setup','action','finish','quick']);
 function applyDiscreet(){document.documentElement.classList.toggle('discreet',!!DB.settings.discreet)}
 function eyeBtn(){return `<button class="icon-btn" data-a="discreet" aria-label="${DB.settings.discreet?'Turn off discreet mode':'Turn on discreet mode'}" aria-pressed="${!!DB.settings.discreet}">${DB.settings.discreet?I.eyeOff:I.eye}</button>`}
-function heroCards(h,cls=''){const n=GAMES[h.game]?.cards||2,so=soAsk(h)&&h.suit;return `<span class="hc" data-a="peek">${cards(h.hero.length?h.hero:Array(Math.min(n,2)).fill(null),cls)}${so?`<span class="so-tag">${so=='s'?'suited':'off'}</span>`:''}</span>`}
+function heroCards(h,cls=''){const n=GAMES[h.game]?.cards||2,so=soAsk(h)&&h.hero.length&&h.suit;return `<span class="hc" data-a="peek">${cards(h.hero.length?h.hero:Array(Math.min(n,2)).fill(null),cls)}${so?`<span class="so-tag">${so=='s'?'suited':'off'}</span>`:''}</span>`}
 
 /* undo: one step per tap */
 function snap(){if(!D)return;D._u=D._u||[];D._u.push(JSON.stringify({a:D.actions,b:D.board,b2:D.board2||[],e:D.ended||null,st:D.stacks,hs:D.heroStack}));if(D._u.length>80)D._u.shift()}
@@ -1003,23 +1004,25 @@ function padHTML(target,arr,max,title){
   const sel=ui.sel,grid=DB.settings.cardInput=='grid',ri=replIdx(),own=arr.filter((c,i)=>i!==ri),fixed=String(target).startsWith('@board');
   const isFull=arr.length>=max&&ri<0,del=ri>=0?ri:arr.length-1;
   let s=`<div class="pad"><div class="slots">${Array.from({length:max},(_,i)=>`<button class="slot ${(ri>=0?i==ri:i==arr.length)?'next':''} ${i==ri?'repl':''}" data-a="slot" data-v="${i}" aria-label="${arr[i]?'Change '+arr[i]:'Empty slot'}">${card(arr[i])}</button>`).join('')}<span class="pad-hint">${title||''}<button class="mini" data-a="cardmode">${grid?'Rank + suit':'All cards'}</button></span></div>`;
-  if(target=='hero'||target=='@hero')s+=soHTML(D);
+  const so=target=='hero'||target=='@hero'?soHTML(D):'';
   if(grid){
     s+=`<div class="cgrid">${SUITS.map(x=>RANKS.map(r=>{const c=r+x,u=used.has(c)||own.includes(c);return `<button class="cg ${x}" data-a="cardtap" data-v="${c}" ${u||isFull?'disabled':''} aria-label="${c}">${r=='T'?'10':r}</button>`}).join('')).join('')}</div>`;
     s+=`<div class="cgrid" style="margin-top:3px">${RANKS.map(r=>`<button class="cg u" data-a="cardtap" data-v="${r}x" ${isFull?'disabled':''} aria-label="${r} any suit">${r=='T'?'10':r}</button>`).join('')}</div>`;
     s+=`<div class="suits" style="margin-top:6px">${SUITS.map(x=>`<button class="st ${x}" style="height:40px;font-size:18px" data-a="cardtap" data-v="x${x}" ${isFull?'disabled':''} aria-label="Unknown ${x}">?${SYM[x]}</button>`).join('')}<button class="st u" style="height:40px;font-size:18px" data-a="cardtap" data-v="xx" ${isFull?'disabled':''}>??</button></div>`;
+    s+=so;
     s+=fixed?`</div>`:`<div class="row" style="margin-top:6px"><button class="mini wide" data-a="unpick" data-v="${del}" ${arr.length?'':'disabled'}>⌫ ${ri>=0?'Remove this card':'Remove last card'}</button>${arr.length<max?`<button class="mini wide" data-a="skip-cards">Skip · leave unknown</button>`:''}</div></div>`;
     return s;
   }
   s+=`<div class="ranks">${RANKS.map(r=>`<button class="rk ${sel.r==r?'on':''}" data-a="rank" data-v="${r}" ${sel.s&&sel.s!='x'&&(used.has(r+sel.s)||own.includes(r+sel.s))?'disabled':''}>${r=='T'?'10':r}</button>`).join('')}<button class="rk unk ${sel.r=='x'?'on':''}" data-a="rank" data-v="x" aria-label="Unknown rank">?</button><button class="rk" data-a="unpick" data-v="${del}" ${arr.length&&!fixed?'':'disabled'} aria-label="Delete card">⌫</button></div>`;
   s+=`<div class="suits">${SUITS.map(x=>`<button class="st ${x} ${sel.s==x?'on':''}" data-a="suit" data-v="${x}" ${sel.r&&sel.r!='x'&&(used.has(sel.r+x)||own.includes(sel.r+x))?'disabled':''} aria-label="${({s:'spades',h:'hearts',d:'diamonds',c:'clubs'})[x]}">${SYM[x]}</button>`).join('')}<button class="st u ${sel.s=='x'?'on':''}" data-a="suit" data-v="x" aria-label="Unknown suit">?</button></div>`;
+  s+=so;
   s+=`<p class="pad-tip">${ri>=0?'Pick the new card for the highlighted slot. ':(arr.length?'Tap a card above to change it. ':'')}Don't know it all? Tap a rank then <b>?</b> for rank only, <b>?</b> then a suit for suit only.${arr.length<max&&!fixed?` <button class="mini" data-a="skip-cards">Skip · leave unknown</button>`:''}</p></div>`;
   return s;
 }
 /* suited / offsuit when the exact suits aren't known (2-card games, two different ranks) */
-const soAsk=h=>h&&(GAMES[h.game]||{}).cards==2&&h.hero.length==2&&h.hero.every(c=>c&&c[0]!='x')&&h.hero[0][0]!=h.hero[1][0]&&!h.hero.every(full);
+const soAsk=h=>h&&(GAMES[h.game]||{}).cards==2&&!(h.hero.length==2&&(h.hero.every(full)||(h.hero[0][0]!='x'&&h.hero[0][0]==h.hero[1][0])));
 const soOf=h=>{if(!h||(GAMES[h.game]||{}).cards!=2||h.hero.length!=2)return '';if(h.hero.every(full))return h.hero[0][0]==h.hero[1][0]?'':h.hero[0][1]==h.hero[1][1]?'s':'o';return soAsk(h)?h.suit||'':''};
-function soHTML(h){if(!soAsk(h))return '';return `<div class="so-row"><span>No exact suits? Mark it:</span><div class="seg so-seg"><button class="${h.suit=='s'?'on':''}" data-a="hsuit" data-v="s">Suited</button><button class="${h.suit=='o'?'on':''}" data-a="hsuit" data-v="o">Offsuit</button></div></div>`}
+function soHTML(h){if(!soAsk(h))return '';return `<div class="so-row"><span>Don't know the suits?</span><div class="seg so-seg"><button class="${h.suit=='s'?'on':''}" data-a="hsuit" data-v="s">Suited</button><button class="${h.suit=='o'?'on':''}" data-a="hsuit" data-v="o">Offsuit</button></div></div>`}
 function allUsed(h){return [...h.hero,...h.board,...(h.board2||[]),...Object.values(h.shown||{}).flat()].filter(full)}
 function pickArr(){const t=ui.pick;if(!t)return null;if(t.target=='hero'||t.target=='@hero')return D.hero;if(t.target=='board'||t.target=='@board')return D.board;if(t.target=='board2'||t.target=='@board2')return b2(D);return D.shown[t.target]||(D.shown[t.target]=[])}
 function replIdx(){const r=ui.repl;return r&&ui.pick&&r.t===ui.pick.target?r.i:-1}
