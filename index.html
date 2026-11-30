@@ -670,11 +670,58 @@ let DB=load()||{hands:samples(),settings:{game:'NLHE',sb:1,bb:3,straddle:0,ante:
 
 /* ============ helpers ============ */
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ---- untrusted data: share links, imported files, pasted backups and synced rows go through these
+   before they are stored or shown. They only fix fields that are invalid, so normal data is left exactly as it is. ---- */
+const SAFE_ID=/^[A-Za-z0-9_.:-]{1,64}$/,CARD_RE=/^[2-9TJQKAx][shdcx]$/,ACT_RE=/^[a-z]{1,8}$/;
+const okNum=v=>v==null||v===''||typeof v=='number'&&isFinite(v)||typeof v=='string'&&/^-?\d*\.?\d+(e-?\d+)?$/.test(v);
+const fixNum=(o,k)=>{if(k in o&&!okNum(o[k]))o[k]=num(o[k])};
+const fixId=o=>{if(!(typeof o.id=='string'&&SAFE_ID.test(o.id)))o.id=uid()};
+const fixCur=o=>{if(o.cur!=null&&!(typeof o.cur=='string'&&/^[^<>&"'`\\]{0,3}$/.test(o.cur)))o.cur='$'};
+const fixCards=a=>Array.isArray(a)?a.filter(c=>c==null||typeof c=='string'&&CARD_RE.test(c)):[];
+function cleanHand(h){
+  if(!h||typeof h!='object'||Array.isArray(h)||!POS[h.n]||!Array.isArray(h.actions))return null;
+  const ps=POS[h.n],okP=p=>typeof p=='string'&&ps.includes(p),str=v=>typeof v=='string'?v:v==null?v:String(v);
+  fixId(h);if(!(typeof h.ts=='number'&&isFinite(h.ts)&&isFinite(new Date(h.ts))))h.ts=Date.now();
+  if(!GAMES[h.game])h.game='NLHE';fixCur(h);
+  if(h.heroPos!=null&&h.heroPos!==''&&!okP(h.heroPos))h.heroPos='';
+  ['sb','bb','straddle','ante','heroStack'].forEach(k=>fixNum(h,k));
+  if('rake' in h){if(h.rake&&typeof h.rake=='object'&&!Array.isArray(h.rake))Object.keys(h.rake).forEach(k=>{if(typeof h.rake[k]!='boolean')fixNum(h.rake,k)});else fixNum(h,'rake')}
+  ['hero','board','board2'].forEach(k=>{if(k in h&&h[k]!=null)h[k]=fixCards(h[k])});
+  h.actions=h.actions.filter(a=>a&&typeof a=='object'&&okP(a.p)&&typeof a.t=='string'&&ACT_RE.test(a.t));
+  h.actions.forEach(a=>{fixNum(a,'to');fixNum(a,'amt')});
+  for(const k of ['shown','stacks','villains'])if(k in h){const o=h[k];if(!o||typeof o!='object'||Array.isArray(o)){h[k]={};continue}
+    Object.keys(o).forEach(p=>{if(!okP(p))delete o[p];else if(k=='shown')o[p]=fixCards(o[p]);else if(k=='stacks'){if(!okNum(o[p]))o[p]=num(o[p])}else if(!(typeof o[p]=='string'&&SAFE_ID.test(o[p])))delete o[p]})}
+  if(h.suit!=null&&!['s','o',''].includes(h.suit))h.suit='';
+  if('shownSuit' in h){const o=h.shownSuit;if(!o||typeof o!='object'||Array.isArray(o))h.shownSuit={};else Object.keys(o).forEach(p=>{if(!okP(p)||!['s','o',''].includes(o[p]))delete o[p]})}
+  ['winners','winners2'].forEach(k=>{if(k in h)h[k]=Array.isArray(h[k])?h[k].filter(okP):[]});
+  if('tags' in h)h.tags=Array.isArray(h.tags)?h.tags.map(str).filter(t=>typeof t=='string'):[];
+  ['notes','venue','net','ended','_sign'].forEach(k=>{if(k in h&&h[k]!=null&&typeof h[k]!='string')h[k]=String(h[k])});
+  return h}
+function cleanSession(x){
+  if(!x||typeof x!='object'||Array.isArray(x))return null;
+  fixId(x);if(!(typeof x.ts=='number'&&isFinite(x.ts)&&isFinite(new Date(x.ts))))x.ts=Date.now();
+  if(x.game!=null&&!GAMES[x.game])x.game='NLHE';fixCur(x);
+  ['sb','bb','buyin','cashout','hours','start','end'].forEach(k=>fixNum(x,k));
+  ['venue','notes'].forEach(k=>{if(k in x&&x[k]!=null&&typeof x[k]!='string')x[k]=String(x[k])});
+  return x}
+function cleanVillain(v){
+  if(!v||typeof v!='object'||Array.isArray(v))return null;
+  fixId(v);['name','note'].forEach(k=>{if(k in v&&v[k]!=null&&typeof v[k]!='string')v[k]=String(v[k])});
+  return v}
+function cleanDB(d){
+  d.hands=(Array.isArray(d.hands)?d.hands:[]).map(cleanHand).filter(Boolean);
+  if(d.sessions)d.sessions=(Array.isArray(d.sessions)?d.sessions:[]).map(cleanSession).filter(Boolean);
+  if(d.villains)d.villains=(Array.isArray(d.villains)?d.villains:[]).map(cleanVillain).filter(Boolean);
+  if(d.active&&typeof d.active=='object')cleanSession(d.active);
+  if(d.settings&&typeof d.settings=='object'){fixCur(d.settings);if(d.settings.game!=null&&!GAMES[d.settings.game])d.settings.game='NLHE'}
+  if(d.draft&&d.draft.hand)cleanHand(d.draft.hand);
+  return d}
+cleanDB(DB);
 function num(v){const n=parseFloat(String(v).replace(/[^0-9.\-]/g,''));return isFinite(n)?n:0}
 function r2(x){return Math.round(x*100)/100}
 let forceCur=false;
 function money(h,x,sign){if(!forceCur&&typeof DB!=='undefined'&&DB.settings&&DB.settings.unit=='bb'&&h.bb){const v=x/h.bb,a=Math.abs(v);return (v<-0.001?'−':(sign&&v>0.001?'+':''))+(a>=10?Math.round(a):Math.round(a*10)/10)+'bb'}return moneyC(h,x,sign)}
-function moneyC(h,x,sign){x=r2(x);const s=(Math.abs(x)%1?Math.abs(x).toFixed(2):String(Math.abs(x)));return (x<0?'−':(sign&&x>0?'+':''))+(h.cur||'$')+s}
+function moneyC(h,x,sign){x=r2(x);const s=(Math.abs(x)%1?Math.abs(x).toFixed(2):String(Math.abs(x)));return (x<0?'−':(sign&&x>0?'+':''))+esc(h.cur||'$')+s}
 function bbs(h,x){const v=x/h.bb;return (Math.abs(v)>=10?Math.round(v):Math.round(v*10)/10)+'bb'}
 function roundChip(h,v){return h.bb>=2?Math.max(1,Math.round(v)):Math.round(v*4)/4}
 function card(c){if(!c)return '<span class="cd x"> </span>';const r=c[0],u=c[1];return `<span class="cd ${u=='x'?'u':u}">${r=='x'?'?':r=='T'?'10':r}<i>${u=='x'?'&nbsp;':SYM[u]}</i></span>`}
@@ -1089,7 +1136,7 @@ function handRow(h){
   const vs=POS[h.n].filter(p=>p!==h.heroPos&&S.ev.some(e=>e.p==p&&e.s>=0&&e.t!='f'));
   const many=h.hero.length>2;
   const pk=ui.selMode,on=pk&&ui.picked&&ui.picked.has(h.id);
-  return `${pk?'':`<div class="swipe" data-id="${h.id}"><button class="swipe-del" data-a="delhand" data-v="${h.id}" tabindex="-1" aria-label="Delete this hand">${I.trash}Delete</button>`}<button class="hand ${many?'many':''} ${pk?'picking':''} ${on?'picked':''}" data-a="${pk?'pickhand':'open'}" data-v="${h.id}" ${pk?`aria-pressed="${on}"`:''}>
+  return `${pk?'':`<div class="swipe" data-id="${h.id}"><button class="swipe-del" data-a="delhand" data-v="${esc(h.id)}" tabindex="-1" aria-label="Delete this hand">${I.trash}Delete</button>`}<button class="hand ${many?'many':''} ${pk?'picking':''} ${on?'picked':''}" data-a="${pk?'pickhand':'open'}" data-v="${esc(h.id)}" ${pk?`aria-pressed="${on}"`:''}>
       <span class="${many?'xs':'sm'}">${heroCards(h)}</span>
       <span class="meta"><span class="line1">${h.heroPos?esc(h.heroPos)+(vs.length?' vs '+vs.join(', '):''):vs.length?'vs '+vs.join(', '):h.quick?'Quick hand':'Hand'} · ${stakesKey(h)} ${h.game!='NLHE'?gShort(h.game):''}</span>
       <span class="line2">${h.board.length?h.board.map(cardTxt).join(' ')+(isDbl(h)&&b2(h).length?' / '+b2(h).map(cardTxt).join(' '):'')+' · ':''}${new Date(h.ts).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</span></span>
@@ -1700,7 +1747,7 @@ function rDetail(){
   if(ro)html+=`<div class="banner" style="margin:0 0 12px"><div><b>Shared hand</b>Someone sent you this hand. Save it to keep it with yours.</div></div>`;
   html+=`<div class="hero-sum ${many?'wide':''}"><span class="hcw ${many?'sm':''}">${heroCards(h)}</span><span class="ttl"><span class="t">${h.heroPos?h.heroPos+(vs.length?' vs '+vs.join(', '):''):(vs.length?'vs '+vs.join(', '):(h.quick?'Quick hand':'Position not set'))}</span><span class="u">${GAMES[h.game].name} ${stakesKey(h)} · ${h.n}-handed · ${moneyC(h,stackOf(h,h.heroPos))} (${bbs(h,stackOf(h,h.heroPos))})</span></span><span class="n ${st.net>0?'pos':st.net<0?'neg':''}">${st.net==null?'–':money(h,st.net,true)}</span>
     ${h.board.length?`<span class="brd">${isDbl(h)?'Board 1':'Board'} ${cards(h.board,'xs')}<span style="margin-left:auto">pot ${money(h,st.total)}</span></span>`:''}${isDbl(h)&&b2(h).length?`<span class="brd">Board 2 ${cards(b2(h),'xs')}</span>`:''}</div>`;
-  if(h.wip&&!h.quick)html+=`<div class="banner" style="margin-top:12px"><div><b>Still in progress</b>Saved part way through. Pick up where you left off.</div><button data-a="continue" data-v="${h.id}">Continue</button></div>`;
+  if(h.wip&&!h.quick)html+=`<div class="banner" style="margin-top:12px"><div><b>Still in progress</b>Saved part way through. Pick up where you left off.</div><button data-a="continue" data-v="${esc(h.id)}">Continue</button></div>`;
   if(h.quick)html+=`<div class="banner" style="margin-top:12px"><div><b>Logged with Quick capture</b>Add the street-by-street action when you have a minute.</div><button data-a="complete">Add action</button></div>`;
   if(h.sample||ro){if(h.tags.length||h.sample)html+=`<div class="sec"><div class="tags" style="display:flex;gap:4px;flex-wrap:wrap">${h.sample?'<span class="tag ex">Example</span>':''}${h.tags.map(t=>`<span class="tag ${HOT.has(t)?'hot':''}">${esc(t)}</span>`).join('')}</div></div>`}
   else{const ts=[...new Set([...TAGS,...DB.hands.flatMap(x=>x.tags),...h.tags])];html+=`<div class="sec"><div class="lbl">Tags <span>tap to add or remove</span></div><div class="chips wrap">${ts.map(t=>`<button class="chip ${h.tags.includes(t)?'on':''}" data-a="dtag" data-v="${esc(t)}" aria-pressed="${h.tags.includes(t)}">${esc(t)}</button>`).join('')}<button class="chip add" data-a="dnewtag">+ Tag</button></div></div>`}
@@ -1725,7 +1772,7 @@ function rDetail(){
   </div></div>`;
   if(h.actions.length)html+=`<div class="sec"><div class="lbl">Hand history preview</div><div class="hh">${esc(toHH(h))}</div></div>`;
   app.innerHTML=html;
-  setDock(h.sample?null:`<div class="row"><button class="big ghost" data-a="go" data-v="list">All hands</button><button class="big primary" data-a="nexthand" data-v="${h.id}">Next hand →${h.heroPos?`<small class="nh">${h.heroPos} → ${shiftPos(h.n,h.heroPos)}</small>`:''}</button></div>`);
+  setDock(h.sample?null:`<div class="row"><button class="big ghost" data-a="go" data-v="list">All hands</button><button class="big primary" data-a="nexthand" data-v="${esc(h.id)}">Next hand →${h.heroPos?`<small class="nh">${h.heroPos} → ${shiftPos(h.n,h.heroPos)}</small>`:''}</button></div>`);
 }
 
 /* ---- replay ---- */
@@ -1916,7 +1963,7 @@ const A={
   'copy-all':v=>{const hs=DB.hands.filter(h=>!h.sample&&h.actions.length&&(v=='all'||h.tags.includes('Solver'))).sort((a,b)=>a.ts-b.ts);if(!hs.length)return toast('No hands to export yet');copy(hs.map(toHH).join('\n\n\n'),hs.length+' hands copied')},
   backup:()=>copy(JSON.stringify({app:'poker-hand-keeper',v:2,hands:DB.hands.filter(h=>!h.sample),sessions:DB.sessions,villains:DB.villains}),'Backup copied'),
   restore:()=>openModal(`<h3>Restore backup</h3><p class="muted">Paste a backup you copied earlier. Hands you already have are kept.</p><textarea id="restorebox" style="min-height:160px;font-family:var(--f-mono);font-size:12px"></textarea><div class="row" style="margin-top:10px"><button class="big ghost" data-a="modal-close">Cancel</button><button class="big primary" data-a="do-restore">Restore</button></div>`),
-  'do-restore':()=>{try{const o=JSON.parse(document.getElementById('restorebox').value);const hs=o.hands||o;let n=0;hs.forEach(h=>{if(h&&h.id&&POS[h.n]&&!DB.hands.some(x=>x.id==h.id)){DB.hands.push(h);n++}});(o.sessions||[]).forEach(x=>{if(x&&x.id&&!DB.sessions.some(y=>y.id==x.id))DB.sessions.push(x)});(o.villains||[]).forEach(x=>{if(x&&x.id&&!DB.villains.some(y=>y.id==x.id))DB.villains.push(x)});save();document.getElementById('modal').hidden=true;toast(`Restored ${n} hand${n==1?'':'s'}`);render()}catch(e){toast('That doesn’t look like a backup')}},
+  'do-restore':()=>{try{const o=JSON.parse(document.getElementById('restorebox').value);const hs=o.hands||o;let n=0;(Array.isArray(hs)?hs:[]).map(cleanHand).forEach(h=>{if(h&&!DB.hands.some(x=>x.id==h.id)){h.tags=h.tags||[];h.shown=h.shown||{};h.board=h.board||[];h.hero=h.hero||[];h.winners=h.winners||[];DB.hands.push(h);n++}});(Array.isArray(o.sessions)?o.sessions:[]).map(cleanSession).forEach(x=>{if(x&&!DB.sessions.some(y=>y.id==x.id))DB.sessions.push(x)});(Array.isArray(o.villains)?o.villains:[]).map(cleanVillain).forEach(x=>{if(x&&!(DB.villains=DB.villains||[]).some(y=>y.id==x.id))DB.villains.push(x)});save();document.getElementById('modal').hidden=true;toast(`Restored ${n} hand${n==1?'':'s'}`);render()}catch(e){toast('That doesn’t look like a backup')}},
   'clear-ex':()=>{DB.hands=DB.hands.filter(h=>!h.sample);save();toast('Examples removed');render()},
   curr:v=>{DB.settings.cur=v;if(D)D.cur=v;save();render()},
   unit:()=>{DB.settings.unit=inBB()?'cur':'bb';ui.amt='';save();render();toast(inBB()?'Showing big blinds':'Showing chips')},
@@ -1968,7 +2015,7 @@ function rPL(){
   const rchip=(v,l)=>`<button class="chip ${(f.range||'')==v?'on':''}" data-a="setpf" data-v="range:${v}">${l}</button>`;
   html+=`<div class="sec">${DB.sessions.length>1?`<div class="chips">${rchip('','All time')}${rchip('30','30 days')}${rchip('90','90 days')}${rchip('365','1 year')}</div>`:''}${frow('venue',uniq(s=>s.venue))}${frow('game',uniq(s=>s.game),gShort)}${frow('stakes',uniq(s=>`${s.sb}/${s.bb}`))}</div>`;
   if(!DB.sessions.length)html+=`<div class="empty"><p><b>No sessions yet</b></p><p>Tap “Start session” below when you sit down. It times the session and asks for your cash-out when you leave. Use “Add past” for sessions you already played.</p></div>`;
-  html+=ss.slice().reverse().map(s=>{const n=sNet(s);return `<button class="hand" data-a="editsess" data-v="${s.id}"><span class="meta" style="grid-column:1/3"><span class="line1">${esc(s.venue||'Unknown location')} · ${s.sb}/${s.bb} ${s.game!='NLHE'?gShort(s.game):''}</span><span class="line2">${new Date(s.ts).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})} · ${num(s.hours)?Math.round(num(s.hours)*10)/10+'h':'no time'} · in ${money({cur},num(s.buyin))}, out ${money({cur},num(s.cashout))}</span></span><span class="net ${n>0?'pos':n<0?'neg':''}">${money({cur},n,true)}</span></button>`}).join('');
+  html+=ss.slice().reverse().map(s=>{const n=sNet(s);return `<button class="hand" data-a="editsess" data-v="${esc(s.id)}"><span class="meta" style="grid-column:1/3"><span class="line1">${esc(s.venue||'Unknown location')} · ${s.sb}/${s.bb} ${s.game!='NLHE'?gShort(s.game):''}</span><span class="line2">${new Date(s.ts).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})} · ${num(s.hours)?Math.round(num(s.hours)*10)/10+'h':'no time'} · in ${money({cur},num(s.buyin))}, out ${money({cur},num(s.cashout))}</span></span><span class="net ${n>0?'pos':n<0?'neg':''}">${money({cur},n,true)}</span></button>`}).join('');
   app.innerHTML=html;
   setDock(`<div class="row"><button class="big ghost" style="flex:0 0 42%" data-a="addsess">Add past</button>${A?`<button class="big primary" data-a="cashout">Cash out</button>`:`<button class="big primary" data-a="startsess">Start session</button>`}</div>`);
 }
@@ -1985,7 +2032,7 @@ function sessForm(s,title,okAct){
     ${co?'':`<label>Cash-out<input id="s-cashout" inputmode="decimal" value="${s.cashout??''}"></label>`}
     <label>Hours played<input id="s-hours" inputmode="decimal" value="${s.hours??''}"></label>
     <label style="grid-column:1/-1">Notes<input id="s-notes" value="${esc(s.notes||'')}" placeholder="Table was soft, left tilted…"></label>
-  </div>${co?'</details>':''}<div class="row" style="margin-top:14px">${s.id&&DB.sessions.some(x=>x.id==s.id)?`<button class="big ghost danger" data-a="delsess" data-v="${s.id}">${ui.confirmDelS?'Tap again':'Delete'}</button>`:`<button class="big ghost" data-a="modal-close">Cancel</button>`}<button class="big primary" data-a="${okAct}" data-v="${s.id||''}">${co?'Save session':'Save'}</button></div>`);
+  </div>${co?'</details>':''}<div class="row" style="margin-top:14px">${s.id&&DB.sessions.some(x=>x.id==s.id)?`<button class="big ghost danger" data-a="delsess" data-v="${esc(s.id)}">${ui.confirmDelS?'Tap again':'Delete'}</button>`:`<button class="big ghost" data-a="modal-close">Cancel</button>`}<button class="big primary" data-a="${okAct}" data-v="${s.id||''}">${co?'Save session':'Save'}</button></div>`);
   if(co){const el=document.getElementById('s-cashout');if(el){el.focus();el.select&&el.select()}}
 }
 document.addEventListener('input',e=>{if(e.target.id!='f-typed')return;ui.typed=e.target.value;const pv=document.getElementById('tp-prev');if(pv)pv.innerHTML=typedPreview();const b=document.querySelector('[data-a=typed-use]');if(b)b.disabled=!ui.typed.trim()});
@@ -2179,7 +2226,7 @@ function rPlayers(){
   const vs=(DB.villains||[]).slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
   if(!vs.length)html+=`<div class="empty"><p><b>No players yet</b></p><p>Add a regular here, or open a hand and tap a seat under “Players in this hand” to link who you played against.</p></div>`;
   html+=vs.map(v=>{const hs=vHands(v);let n=0,c=0;hs.forEach(h=>{const x=settle(h,sim(h)).net;if(x!=null){n+=x;c++}});
-    return `<button class="hand vrow" data-a="openplayer" data-v="${v.id}"><span class="vav">${esc((v.name||'?').slice(0,1).toUpperCase())}</span><span class="meta"><span class="line1">${esc(v.name||'Unnamed')}</span><span class="line2">${esc((v.note||'No notes yet').slice(0,70))}</span></span><span class="net ${n>0?'pos':n<0?'neg':''}">${c?money({cur},n,true):''}<small>${hs.length} hand${hs.length==1?'':'s'}</small></span></button>`}).join('');
+    return `<button class="hand vrow" data-a="openplayer" data-v="${esc(v.id)}"><span class="vav">${esc((v.name||'?').slice(0,1).toUpperCase())}</span><span class="meta"><span class="line1">${esc(v.name||'Unnamed')}</span><span class="line2">${esc((v.note||'No notes yet').slice(0,70))}</span></span><span class="net ${n>0?'pos':n<0?'neg':''}">${c?money({cur},n,true):''}<small>${hs.length} hand${hs.length==1?'':'s'}</small></span></button>`}).join('');
   app.innerHTML=html;setDock(`<button class="big primary" data-a="newplayer">${I.plus} Add player</button>`);
 }
 function rPlayer(){
@@ -2189,7 +2236,7 @@ function rPlayer(){
   html+=`<div class="sec"><div class="lbl">Notes <span id="v-saved"></span></div><textarea id="v-note" data-v-f="note" placeholder="Tendencies, tells, sizing habits… e.g. overfolds to 3-bets, big river bets are value">${esc(v.note||'')}</textarea></div>`;
   const hs=vHands(v);
   html+=`<div class="sec"><div class="lbl">Hands against ${esc(v.name||'them')}</div>${hs.length?hs.map(handRow).join(''):'<p class="muted">No hands linked yet. Open a hand and tap their seat under “Players in this hand”.</p>'}</div>`;
-  html+=`<div class="sec"><button class="list-btn danger" data-a="delplayer" data-v="${v.id}"><span>${ui.confirmDelV?'Tap again to delete this player':'Delete player'}<small>Hands stay, the link is removed</small></span></button></div>`;
+  html+=`<div class="sec"><button class="list-btn danger" data-a="delplayer" data-v="${esc(v.id)}"><span>${ui.confirmDelV?'Tap again to delete this player':'Delete player'}<small>Hands stay, the link is removed</small></span></button></div>`;
   app.innerHTML=html;setDock(null);
 }
 function playersInHand(h){const S=sim(h);return POS[h.n].filter(p=>p!==h.heroPos&&(S.ev.some(e=>e.p==p&&e.s>=0&&e.t!='f')||(h.shown&&(h.shown[p]||[]).length)||(h.villains&&h.villains[p])))}
@@ -2242,7 +2289,7 @@ function equityHTML(h){const q=equity(h);if(!q)return '';const cur=h.cur||'$';
 /* ---- sharing ---- */
 function shareable(h){const c=clone(h);['notes','villains','venue','id','tags','wip','_u','wManual'].forEach(k=>delete c[k]);c.ts=h.ts;return c}
 function shareLink(h){const j=JSON.stringify(shareable(h));const b=btoa(unescape(encodeURIComponent(j))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');return location.href.split('#')[0]+'#hand='+b}
-function readShared(){const m=location.hash.match(/^#hand=([A-Za-z0-9_-]+)/);if(!m)return null;try{let b=m[1].replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const h=JSON.parse(decodeURIComponent(escape(atob(b))));if(!h||!POS[h.n]||!Array.isArray(h.actions))return null;
+function readShared(){const m=location.hash.match(/^#hand=([A-Za-z0-9_-]+)/);if(!m)return null;try{let b=m[1].replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const h=cleanHand(JSON.parse(decodeURIComponent(escape(atob(b)))));if(!h)return null;
   h.id='shared';h.tags=[];h.notes='';h.shown=h.shown||{};h.board=h.board||[];h.hero=h.hero||[];h.winners=h.winners||[];h.stacks=h.stacks||{};return h}catch(e){return null}}
 function handImage(h){
   const S=sim(h),st=settle(h,S),cv=document.createElement('canvas'),W=1080;const lines=[];
@@ -2313,9 +2360,9 @@ function importText(text,name){
   text=String(text||'').replace(/^﻿/,'');let nh=0,ns=0,nv=0;
   const t=text.trim();
   if(t.startsWith('{')||t.startsWith('[')){const o=JSON.parse(t);const hs=Array.isArray(o)?o:(o.hands||[]);
-    hs.forEach(h=>{if(h&&h.id&&POS[h.n]&&Array.isArray(h.actions)&&!DB.hands.some(x=>x.id==h.id)){h.tags=h.tags||[];h.shown=h.shown||{};h.board=h.board||[];h.hero=h.hero||[];h.winners=h.winners||[];DB.hands.push(h);nh++}});
-    (o.sessions||[]).forEach(x=>{if(x&&x.id&&!DB.sessions.some(y=>y.id==x.id)){DB.sessions.push(x);ns++}});
-    (o.villains||[]).forEach(x=>{if(x&&x.id&&!DB.villains.some(y=>y.id==x.id)){DB.villains.push(x);nv++}})}
+    (Array.isArray(hs)?hs:[]).map(cleanHand).forEach(h=>{if(h&&!DB.hands.some(x=>x.id==h.id)){h.tags=h.tags||[];h.shown=h.shown||{};h.board=h.board||[];h.hero=h.hero||[];h.winners=h.winners||[];DB.hands.push(h);nh++}});
+    (Array.isArray(o.sessions)?o.sessions:[]).map(cleanSession).forEach(x=>{if(x&&!DB.sessions.some(y=>y.id==x.id)){DB.sessions.push(x);ns++}});
+    (Array.isArray(o.villains)?o.villains:[]).map(cleanVillain).forEach(x=>{if(x&&!DB.villains.some(y=>y.id==x.id)){DB.villains.push(x);nv++}})}
   else{const rows=parseCSV(text);if(rows.length<2)throw new Error('No rows found');
     const hd=rows[0].map(x=>x.toLowerCase().replace(/[^a-z]/g,''));const col=(...ks)=>hd.findIndex(x=>ks.some(k=>x==k||x.startsWith(k)));
     const iD=col('date','day','start'),iV=col('venue','location','casino','room','site','place'),iG=col('game','type'),iSt=col('stakes','blinds','limit','level'),iSB=col('smallblind','sb'),iBB=col('bigblind','bb'),iBI=col('buyin','buy','in'),iCO=col('cashout','cash','out'),iN=col('net','profit','result','winloss','won','amount','pl'),iH=col('hours','duration','length','time','hrs'),iNo=col('notes','note','comment'),iHand=col('hand','cards','holecards'),iPos=col('position','pos','seat'),iBoard=col('board');
@@ -2468,13 +2515,14 @@ var Cloud=(()=>{
     const k=r.kind+':'+r.id,q=st.q[k];
     if(q&&q.m>=(+r.mtime||0))return false; // this device has a newer unsent change
     if(q)delete st.q[k];
-    if(r.kind=='settings'){if(r.deleted||!r.data)return false;const h=hash(JSON.stringify(r.data));if(st.known[k]===h)return false;
-      Object.assign(DB.settings,r.data);st.known[k]=hash(JSON.stringify(DB.settings));return true}
+    if(r.kind=='settings'){if(r.deleted||!r.data||typeof r.data!='object')return false;const h=hash(JSON.stringify(r.data));if(st.known[k]===h)return false;
+      Object.assign(DB.settings,r.data);fixCur(DB.settings);if(DB.settings.game!=null&&!GAMES[DB.settings.game])DB.settings.game='NLHE';st.known[k]=hash(JSON.stringify(DB.settings));return true}
     const list=r.kind=='hand'?DB.hands:r.kind=='session'?(DB.sessions=DB.sessions||[]):r.kind=='player'?(DB.villains=DB.villains||[]):null;if(!list)return false;
     const i=list.findIndex(x=>x.id==r.id);
     if(r.deleted||!r.data){delete st.known[k];if(i<0)return false;list.splice(i,1);return true}
     const h=hash(JSON.stringify(r.data));if(st.known[k]===h&&i>=0)return false;
-    st.known[k]=h;if(i>=0)list[i]=r.data;else list.push(r.data);return true}
+    const d=(r.kind=='hand'?cleanHand:r.kind=='session'?cleanSession:cleanVillain)(r.data);if(!d||d.id!==r.id)return false;
+    st.known[k]=h;if(i>=0)list[i]=d;else list.push(d);return true}
 
   /* ---- sync loop ---- */
   async function sync(){
@@ -2503,26 +2551,28 @@ var Cloud=(()=>{
 
   /* ---- sign in, sign up, sign out ---- */
   function guestCounts(){const lo=new Set(st.lo);return {h:DB.hands.filter(h=>!h.sample&&!lo.has('hand:'+h.id)).length,s:(DB.sessions||[]).filter(s=>!lo.has('session:'+s.id)).length}}
-  async function started(j){
+  async function started(j,ask){
     const same=user()&&user().id==j.user.id;setSess(j);
     if(same){document.getElementById('modal').hidden=true;toast('Signed in');soon(0);rerender();return} // signing back in: keep this device's unsent changes
-    st.known={};st.q={};st.cursor='';st.lo=[];put();
+    st.known={};st.q={};st.cursor='';st.lo=[];if(ask)st.choose=1;put();
     const g=guestCounts();
     // Pull first so the account's own settings and hands arrive, then decide about this device's hands.
     try{await pull()}catch(e){}
     // Hands entered before signing in move into the account automatically, so nothing is entered twice.
     const parts=[g.h&&`${g.h} hand${g.h==1?'':'s'}`,g.s&&`${g.s} session${g.s==1?'':'s'}`].filter(Boolean).join(' and ');
     document.getElementById('modal').hidden=true;
-    toast(parts?`Signed in · moving ${parts} from this phone into your account`:'Signed in');soon(0);
+    if(!ask)toast(parts?`Signed in · moving ${parts} from this phone into your account`:'Signed in');soon(0);
     rerender()}
   function chose(){delete st.choose;put()}
   function markLocal(){chose();const m=items();m.forEach((v,k)=>{if(k!='settings:settings'&&!(k in st.known))st.lo.push(k)});st.lo=[...new Set(st.lo)];put()}
   async function signIn(email,password){started(await req('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}},false))}
+  // Remember that this device asked for an email link, so a link that arrives here can be trusted to be the person's own.
+  const expect=()=>{st.pend=Date.now();put()};
   async function signUp(email,password){
-    const j=await req('/auth/v1/signup?redirect_to='+encodeURIComponent(back()),{method:'POST',body:{email,password}},false);
+    expect();const j=await req('/auth/v1/signup?redirect_to='+encodeURIComponent(back()),{method:'POST',body:{email,password}},false);
     if(j&&j.access_token)return started(j),'in';
     return 'confirm'}
-  async function recover(email){await req('/auth/v1/recover?redirect_to='+encodeURIComponent(back()),{method:'POST',body:{email}},false)}
+  async function recover(email){expect();await req('/auth/v1/recover?redirect_to='+encodeURIComponent(back()),{method:'POST',body:{email}},false)}
   async function setPassword(password){await req('/auth/v1/user',{method:'PUT',body:{password}})}
   async function signOut(){
     if(st.choose)markLocal(); // never drop hands the person hasn't decided to upload
@@ -2542,7 +2592,14 @@ var Cloud=(()=>{
     const t={access_token:p.get('access_token'),refresh_token:p.get('refresh_token'),expires_in:p.get('expires_in'),expires_at:+p.get('expires_at')||0};
     try{
       const u=await fetch(base+'/auth/v1/user',{headers:{apikey:CLOUD_CFG.key,Authorization:'Bearer '+t.access_token}}).then(r=>r.ok?r.json():Promise.reject(new Error('Link expired')));
-      if(user()&&user().id==u.id){setSess({...t,user:u})}else{await started({...t,user:u})}
+      // A sign-in link can come from anyone: someone could send a link that signs this phone into *their* account,
+      // so this phone's hands upload to them. Only trust a link this device asked for in the last day;
+      // otherwise never switch away from a signed-in account, and ask before uploading hands kept here.
+      const asked=st.pend&&Date.now()-st.pend<86400000;delete st.pend;put();
+      if(user()&&user().id==u.id){setSess({...t,user:u})}
+      else if(user()&&!asked){toast('That link is for a different account. Sign out first to use it.');return}
+      else if(!asked){const g=guestCounts();await started({...t,user:u},!!(g.h||g.s));toast('Signed in as '+(u.email||'a new account')+(g.h||g.s?' · choose in Settings whether to upload this phone’s hands':''))}
+      else{await started({...t,user:u})}
       if(p.get('type')=='recovery')A['cl-newpw']();else if(p.get('type')=='signup')toast('Email confirmed · signed in');
     }catch(e){toast(e.message||'That link has expired')}}
 
