@@ -16,6 +16,9 @@ A phone-first web app for logging live poker hands at the table, so you can revi
 ## Development
 `app.html` is the whole app (HTML, CSS and JS in one file). Run `python3 build.py` to regenerate `index.html`, which adds the page head, manifest and offline service worker for GitHub Pages.
 
+### Tests
+`node tests/run.js` runs the poker-logic tests against the real code in `app.html` (no copies): hand ranking and names (kickers, wheels, Omaha two-card rule, board plays), side pots, split pots, uncalled bets, rake, antes, double board, seat order, VPIP/PFR/3-bet, all-in equity and EV, the hand-history export, and the typed-hand corpus. A GitHub Action runs them on every push and pull request. Run them before every change to the engine.
+
 ## Accounts and cloud saving (Supabase)
 Accounts are optional and off until the app is pointed at a Supabase project. Without one, everything stays on the device as before.
 

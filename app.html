@@ -285,7 +285,9 @@ html.discreet body::after{content:"";position:fixed;inset:0;background:#000;opac
 .fields label.chk{flex-direction:row;align-items:center;gap:8px;grid-column:1/-1;font-size:14px;color:var(--ink)}
 .fields label.chk input{width:20px;height:20px}
 .mades{display:flex;flex-direction:column;gap:1px;margin-top:3px}
-.made{display:block;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
+.made{display:block;font-size:12px;font-weight:600;color:var(--muted);white-space:normal}
+.wtag{display:inline-block;margin-left:6px;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:1px 6px;border-radius:999px;background:var(--good);color:#fff;vertical-align:1px}
+.sdres{margin:8px 2px 0;font-size:13px;line-height:1.4}.sdres p{margin:2px 0}.sdres .warnline{color:var(--bad);font-weight:700}
 .made b{color:var(--ink)}
 .nuts{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.06em;padding:1px 5px;border-radius:5px;background:var(--brass);color:#1d1406;vertical-align:1px}
 .wrow .wname{flex:0 1 auto;min-width:64px}
@@ -716,7 +718,7 @@ function apply(S,h,a,put){
   const x=S.P[a.p],before=x.sInv,ev={s:S.street,p:a.p,t:a.t,add:0,pot:pot(S),facing:S.curBet-x.sInv};
   if(a.t=='f'){x.folded=true}
   else if(a.t=='x'){}
-  else if(a.t=='c'){ev.add=put(a.p,S.curBet-x.sInv);ev.to=x.sInv}
+  else if(a.t=='c'){ev.add=put(a.p,S.curBet-x.sInv);ev.to=x.sInv;if(!(ev.add>0))ev.t='x'}
   else{
     const to=a.t=='a'?x.sInv+S.rem(x):num(a.to);
     ev.add=put(a.p,to-x.sInv);ev.to=x.sInv;
@@ -737,23 +739,46 @@ function uncalled(S){const ps=Object.values(S.P).slice().sort((a,b)=>b.inv-a.inv
 function winnersOf(h,S,k){if(S.done==='won')return[alive(S)[0].pos];return ((k==2?h.winners2:h.winners)||[]).filter(p=>S.P[p]&&!S.P[p].folded)}
 /* folded to the blinds and they agree to chop: both take their blinds back */
 function canChop(h,S){return h.n>2&&!(h.straddle>0)&&S.street==0&&S.actor==='SB'&&alive(S).length==2&&S.P.BB&&!S.P.BB.folded&&S.curBet<=h.bb+0.001&&(h.heroPos==='SB'||h.heroPos==='BB')}
+/* Main pot + side pots. Each pot: {amt, el: players still in who can win it}. inv is after the uncalled bet goes back. */
+function potsOf(S,inv){
+  const live=alive(S).map(x=>x.pos),lv=[...new Set(live.map(p=>inv[p]))].sort((a,b)=>a-b),pots=[];let prev=0;
+  lv.forEach((L,i)=>{const top=i==lv.length-1?Infinity:L;let a=i==0?S.dead:0;for(const k in inv)a+=Math.max(0,Math.min(inv[k],top)-prev);
+    a=r2(a);const el=live.filter(p=>inv[p]>=L);if(a>0.001)pots.push({amt:a,el});prev=L});
+  return pots}
+/* hand values for every live player on each board, when all their cards and the board are known; else null */
+function cardValues(h,S){
+  const live=alive(S),n=(GAMES[h.game]||GAMES.NLHE).cards,om=n>2;if(live.length<2)return null;
+  const holes=live.map(x=>[x.pos,x.pos===h.heroPos?h.hero:((h.shown||{})[x.pos]||[])]);
+  if(holes.some(([p,c])=>c.length<n||!c.every(full)))return null;
+  const boards=isDbl(h)?[h.board,b2(h)]:[h.board];
+  if(boards.some(b=>b.length<5||!b.every(full)))return null;
+  return boards.map(b=>{const o={};for(const [p,c] of holes)o[p]=bestHand(c,b,om).v;return o})}
 function settle(h,S){
-  if(h.ended==='chop'){const hp=S.P[h.heroPos];return {u:null,total:pot(S),rake:0,W:['SB','BB'],Ws:[['SB','BB']],net:hp?(h.heroPos==='SB'||h.heroPos==='BB'?0:r2(-hp.inv)):null,heroInv:0,chop:true}}
-  const u=(S.done)?uncalled(S):null;
-  const inv=p=>S.P[p].inv-(u&&u.p==p?u.amt:0);
-  let total=S.dead;for(const k in S.P)total+=inv(k);total=r2(total);
-  const dbl=isDbl(h)&&S.done!=='won',Ws=dbl?[winnersOf(h,S,1),winnersOf(h,S,2)]:[winnersOf(h,S,1)];
-  const W=[...new Set(Ws.flat())];
+  if(h.ended==='chop'){const hp=S.P[h.heroPos];return {u:null,total:pot(S),rake:0,W:['SB','BB'],Ws:[['SB','BB']],pots:[],won:{},net:hp?(h.heroPos==='SB'||h.heroPos==='BB'?0:r2(-hp.inv)):null,heroInv:0,chop:true}}
+  const u=(S.done)?uncalled(S):null,inv={};
+  for(const k in S.P)inv[k]=r2(S.P[k].inv-(u&&u.p==k?u.amt:0));
+  let total=S.dead;for(const k in inv)total+=inv[k];total=r2(total);
+  const dbl=isDbl(h)&&S.done!=='won',nb=dbl?2:1,pots=potsOf(S,inv);
   const rk=h.rake||{},flop=S.street>=1||S.done==='showdown'||h.board.length>=3;
   let rake=0;if(num(rk.pct)>0&&S.done&&!(rk.nfnd&&!flop)){rake=total*num(rk.pct)/100;if(num(rk.cap)>0)rake=Math.min(rake,num(rk.cap));rake=r2(rake)}
   const keep=total>0?(total-rake)/total:1;
-  let net=null;const hi=S.P[h.heroPos]?inv(h.heroPos):0;
-  if(Ws.every(w=>w.length)&&S.P[h.heroPos]){
-    let el=S.dead;for(const k in S.P)el+=Math.min(inv(k),hi);el=Math.min(el,total);
-    net=-hi;Ws.forEach(w=>{if(w.includes(h.heroPos))net+=el*keep/Ws.length/w.length});
-  }
+  // who wins each pot on each board: from the cards when every hand is known (unless winners were picked by hand),
+  // else the picked winners who can win that pot; a pot only one player can win is theirs.
+  const vals=S.done==='showdown'&&!h.wManual?cardValues(h,S):null;
+  const picked=[1,2].slice(0,nb).map(k=>winnersOf(h,S,k));
+  const PW=pots.map(pt=>[...Array(nb)].map((_,k)=>{
+    if(pt.el.length==1)return pt.el.slice();
+    if(vals){let best=-1,W=[];for(const p of pt.el){const v=vals[k][p];if(v>best){best=v;W=[p]}else if(v==best)W.push(p)}return W}
+    return picked[k].filter(p=>pt.el.includes(p))}));
+  const won={};pots.forEach((pt,i)=>PW[i].forEach(W=>W.forEach(p=>won[p]=(won[p]||0)+pt.amt*keep/nb/W.length)));
+  for(const k in won)won[k]=r2(won[k]);
+  const Ws=[...Array(nb)].map((_,k)=>[...new Set(PW.flatMap(w=>w[k]))]),W=[...new Set(Ws.flat())];
+  const hx=S.P[h.heroPos],hi=hx?r2(inv[h.heroPos]+hx.ante):0;
+  let net=null;
+  if(hx&&hx.folded)net=-hi;
+  else if(hx&&(vals||picked.every(w=>w.length)||S.done==='won'))net=(won[h.heroPos]||0)-hi;
   if(h.net!==''&&h.net!=null&&isFinite(num(h.net))&&String(h.net).trim()!=='')net=num(h.net);
-  return {u,total,rake,W,Ws,net:net==null?null:r2(net),heroInv:r2(hi)};
+  return {u,total,rake,W,Ws,pots,potW:PW,won,keep,net:net==null?null:r2(net),heroInv:hi};
 }
 
 
@@ -786,10 +811,29 @@ function bestHand(hole,board,omaha){
   let best=null,bv=-1;for(const c of sets){const e=eval5(c),v=packV(e);if(v>bv){bv=v;best=e}}
   return {e:best,v:bv};
 }
-function handName(e){
-  const [k,a,b]=e,n=x=>RN[x][0],p=x=>RN[x][1];
-  return k==8?(a==14?'Royal flush':`Straight flush, ${n(a)} high`):k==7?`Quads, ${p(a)}`:k==6?`${p(a)} full of ${p(b)}`:k==5?`Flush, ${n(a)} high`:k==4?`Straight, ${n(a)} high`:k==3?`Trips, ${p(a)}`:k==2?`Two pair, ${p(a)} and ${p(b)}`:k==1?`Pair of ${p(a)}`:`${n(a)} high`;
+/* Hand name. nk = how many kickers to spell out; by default one kicker for pairs/trips/two pair/quads,
+   none for straights/flushes/full houses/high card. Use namesFor() to get just enough kickers to tell hands apart. */
+const KDEF=[0,1,1,1,0,0,0,1,0];
+function kickersOf(e){const k=e[0];return k==7?[e[2]]:k==3?[e[2],e[3]]:k==2?[e[3]]:k==1?e.slice(2,5):k==0||k==5?e.slice(2,6):[]}
+function handName(e,nk){
+  const [k,a,b]=e,n=x=>RN[x][0],p=x=>RN[x][1],sh=x=>x==10?'10':n(x)[0];
+  if(nk==null)nk=KDEF[k];const ks=kickersOf(e).filter(Boolean).slice(0,nk);
+  const kick=ks.length==1?`, ${n(ks[0])} kicker`:ks.length?`, ${ks.map(sh).join('-')} kickers`:'';
+  const hi=(lead,more)=>more.length?`${[lead,...more].map(sh).join('-')} high`:`${n(lead)} high`;
+  return k==8?(a==14?'Royal flush':`Straight flush, ${n(a)} high`):k==7?`Quads, ${p(a)}${kick}`:k==6?`${p(a)} full of ${p(b)}`:k==5?`Flush, ${hi(a,ks)}`:k==4?(a==5?'Straight, 5 high (wheel)':`Straight, ${n(a)} high`):k==3?`Trips, ${p(a)}${kick}`:k==2?`Two pair, ${p(a)} and ${p(b)}${kick}`:k==1?`Pair of ${p(a)}${kick}`:hi(a,ks);
 }
+/* given several evaluated hands on one board, how many kickers each name needs so that hands that are not equal never read the same */
+function kickDepth(es){
+  const nks=es.map(e=>e?KDEF[e[0]]:0),pre=e=>e[0]==2?3:2;
+  es.forEach((e,i)=>es.forEach((f,j)=>{if(!e||!f||i==j||e[0]!=f[0])return;const m=pre(e);
+    for(let q=1;q<m;q++)if(e[q]!=f[q])return;
+    for(let q=m;q<6;q++)if((e[q]||0)!=(f[q]||0)){nks[i]=Math.max(nks[i],q-m+1);return}}));
+  return nks}
+/* same made hand, decided only by a kicker */
+function onKicker(a,b){if(!a||!b||a[0]!=b[0]||!KDEF[a[0]]&&a[0]!=0&&a[0]!=5)return false;const m=a[0]==2?3:2;for(let q=1;q<m;q++)if(a[q]!=b[q])return false;return true}
+function namesFor(holes,board,omaha){
+  const bs=holes.map(c=>bestHand(c,board,omaha)),nks=kickDepth(bs.map(b=>b&&b.e));
+  return bs.map((b,i)=>b?{name:handName(b.e,nks[i]),v:b.v,e:b.e}:null)}
 const _nutsCache={};
 function nutsValue(board,omaha){
   const B=board.filter(full);if(B.length<3)return null;
@@ -799,9 +843,9 @@ function nutsValue(board,omaha){
   return _nutsCache[key]=best;
 }
 /* made hand for a player on one board: {name,nuts} or null */
-function madeHand(h,hole,board){
-  const om=(GAMES[h.game]||{}).cards>2,b=bestHand(hole,board,om);if(!b)return null;
-  const nv=nutsValue(board,om);return {name:handName(b.e),nuts:nv!=null&&b.v>=nv,v:b.v};
+function madeHand(h,hole,board,others){
+  const om=(GAMES[h.game]||{}).cards>2,ns=namesFor([hole,...(others||[])],board,om),m=ns[0];if(!m)return null;
+  const nv=nutsValue(board,om);return {name:m.name,nuts:nv!=null&&m.v>=nv,v:m.v};
 }
 /* winners from the cards, when every live hand and the board are fully known */
 function autoWinners(h,S){
@@ -812,11 +856,32 @@ function autoWinners(h,S){
   if(boards.some(b=>b.length<5||!b.every(full)))return null;
   return boards.map(b=>{let best=-1,W=[];for(const [p,c] of holes){const v=bestHand(c,b,om).v;if(v>best){best=v;W=[p]}else if(v==best)W.push(p)}return W});
 }
-function madeHTML(h,hole){
+function madeHTML(h,hole,others){
   const boards=isDbl(h)?[h.board,b2(h)]:[h.board];
-  const parts=boards.map((bd,i)=>{const m=madeHand(h,hole,bd);if(!m)return '';return `<span class="made">${boards.length>1?`<b>B${i+1}</b> `:''}${m.name}${m.nuts?' <span class="nuts">NUTS</span>':''}</span>`}).filter(Boolean);
+  const parts=boards.map((bd,i)=>{const m=madeHand(h,hole,bd,others);if(!m)return '';return `<span class="made">${boards.length>1?`<b>B${i+1}</b> `:''}${m.name}${m.nuts?' <span class="nuts">NUTS</span>':''}</span>`}).filter(Boolean);
   return parts.length?`<span class="mades">${parts.join('')}</span>`:'';
 }
+/* plain-language result under the showdown: who won each pot and with what, and a warning when a picked winner contradicts the cards */
+function sdSummary(h,S,st){
+  if(!st||st.chop||S.done!=='showdown')return '';
+  const dbl=isDbl(h),boards=dbl?[h.board,b2(h)]:[h.board],om=(GAMES[h.game]||{}).cards>2,live=alive(S).map(x=>x.pos);
+  const holeOf=p=>p===h.heroPos?h.hero:((h.shown||{})[p]||[]);
+  const nm=boards.map(b=>{const ns=namesFor(live.map(holeOf),b,om),o={};live.forEach((p,i)=>o[p]=ns[i]);return o});
+  const who=W=>W.map(p=>pName(h,p)).join(' and ');
+  const lines=[];
+  st.pots.forEach((pt,i)=>(st.potW[i]||[]).forEach((W,k)=>{
+    if(!W.length)return;
+    const label=(st.pots.length>1?(i?'Side pot'+(st.pots.length>2?' '+i:''):'Main pot'):'Pot')+(dbl?` (board ${k+1})`:'');
+    const amt=money(h,pt.amt*st.keep/(dbl?2:1));
+    if(pt.el.length==1){lines.push(`${label} ${amt}: ${pName(h,W[0])} get${W[0]===h.heroPos?'':'s'} it back, nobody else matched it.`);return}
+    const m=nm[k][W[0]];const beat=pt.el.filter(p=>!W.includes(p));
+    const kick=m&&beat.some(p=>nm[k][p]&&onKicker(m.e,nm[k][p].e));
+    lines.push(`${label} ${amt}: ${W.length>1?who(W)+' split it':who(W)+' win'+(W[0]===h.heroPos?'':'s')}${m?' with '+m.name.replace(/^(Pair|Two pair|Trips|Quads|Flush|Straight flush|Straight|Royal flush)\b/,c=>c.toLowerCase()):''}${kick?' (kicker decides)':''}.`)}));
+  let warn='';
+  if(h.wManual){const vals=cardValues(h,S);if(vals){const best=vals.map(o=>{const mx=Math.max(...live.map(p=>o[p]));return live.filter(p=>o[p]==mx)});
+    const picked=[h.winners||[],h.winners2||[]].slice(0,boards.length);
+    if(best.some((b,k)=>b.slice().sort().join()!==picked[k].slice().sort().join()))warn=`<p class="warnline">The winner picked for this hand doesn't match the cards. By the cards: ${best.map((b,k)=>(dbl?`board ${k+1} `:'')+who(b)).join(', ')}. Edit the hand and tap “Use cards to pick” to fix the result.</p>`}}
+  return lines.length||warn?`<div class="sdres">${warn}${lines.map(l=>`<p>${esc(l)}</p>`).join('')}</div>`:''}
 
 /* ============ text: labels, hand history, solver spot ============ */
 var evLabel=function(h,e){
@@ -872,10 +937,10 @@ function toHH(h){
   const sd=S.done==='showdown';
   if(sd){L.push('*** SHOW DOWN ***');
     alive(S).forEach(x=>{const c=x.pos===h.heroPos?h.hero:(h.shown[x.pos]||[]);if(c.length)L.push(`${nm(x.pos)}: shows [${c.map(cardTxt).join(' ')}]`)})}
-  const paid=st.total-st.rake;const won={};st.Ws.forEach(w=>w.forEach(p=>won[p]=(won[p]||0)+paid/st.Ws.length/w.length));
-  if(st.Ws.every(w=>w.length))st.Ws.forEach((w,k)=>w.forEach(p=>L.push(`${nm(p)} collected ${m(paid/st.Ws.length/w.length)} from ${st.Ws.length>1?(k?'second':'first')+' board':'pot'}`)));
+  const won=st.won||{},P=st.pots||[],pn=i=>P.length>1?(i?'side pot'+(P.length>2?'-'+i:''):'main pot'):'pot';
+  P.forEach((pt,i)=>(st.potW[i]||[]).forEach((w,k)=>w.forEach(p=>L.push(`${nm(p)} collected ${m(pt.amt*st.keep/st.potW[i].length/w.length)} from ${st.potW[i].length>1?(k?'second':'first')+' board ':''}${pn(i)}`))));
   L.push('*** SUMMARY ***');
-  L.push(`Total pot ${m(st.total)} | Rake ${m(st.rake)}`);
+  L.push(`Total pot ${m(st.total)}${P.length>1?' '+P.map((pt,i)=>(i?'Side pot'+(P.length>2?'-'+i:''):'Main pot')+' '+m(pt.amt)+'.').join(' '):''} | Rake ${m(st.rake)}`);
   if(b.length)L.push(`${dbl&&bb2.length?'FIRST ':''}Board [${b.join(' ')}]`);
   if(dbl&&bb2.length)L.push(`SECOND Board [${bb2.join(' ')}]`);
   cw.forEach(p=>{const x=S.P[p];let d=`Seat ${seat(p)}: ${nm(p)}${p=='BTN'?' (button)':''}`;
@@ -1369,9 +1434,9 @@ function typedShowdown(r,G){
   const cnt={s:0,h:0,d:0,c:0},used=new Set(all.filter(full));all.filter(full).forEach(c=>cnt[c[1]]++);
   const fix=c=>{if(full(c))return c;const opts=SUITS.filter(x=>!used.has(c[0]+x)).sort((a,b)=>cnt[a]-cnt[b]);const x=opts[0];if(!x)return null;cnt[x]++;used.add(c[0]+x);return c[0]+x};
   const H=r.hero.map(upC).map(fix),V=r.vill.cards.map(upC).map(fix),Bf=B.map(fix);if([...H,...V,...Bf].some(c=>!c))return null;
-  const bh=bestHand(H,Bf,om),bv=bestHand(V,Bf,om);if(!bh||!bv)return null;
+  const [bh,bv]=namesFor([H,V],Bf,om);if(!bh||!bv)return null;
   const guess=all.some(c=>c[1]=='x');
-  return {you:handName(bh.e),them:handName(bv.e),res:bh.v>bv.v?'You win':bh.v<bv.v?'Villain wins':'Split pot',kick:bh.v!=bv.v&&handName(bh.e)==handName(bv.e),partial:B.length<5,guess}}
+  return {you:bh.name,them:bv.name,res:bh.v>bv.v?'You win':bh.v<bv.v?'Villain wins':'Split pot',kick:bh.v!=bv.v&&onKicker(bh.e,bv.e),partial:B.length<5,guess}}
 function typedPreview(){
   const raw=ui.typed||'';if(!raw.trim())return `<p class="muted" style="margin:0">As you type, what the app understood shows up here. Nothing leaves your phone.</p>`;
   const r=parseHandText(raw),cur=DB.settings.cur||'$',G=r.game||DB.settings.game,nc=GAMES[G].cards;
@@ -1593,13 +1658,14 @@ function rFinish(){
   const st2=settle(h,S);if(auto&&!h.wManual){st.net=st2.net;st.Ws=st2.Ws}
   if(sd){
     const dbl=isDbl(h);
+    const lh=live.map(x=>x.pos===h.heroPos?h.hero:(h.shown[x.pos]||[]));
     html+=brds+`<div class="sec"><div class="lbl">${dbl?'Who won each board?':'Who won the pot?'} <span>${auto?(h.wManual?`<button class="mini" data-a="autowin">Use cards to pick</button>`:'picked from the cards'+(auto.some(w=>w.length>1)?' · chop':'')):'tap cards to add them · pick 2+ to split'}</span></div><div class="wlist">${live.map(x=>{
       const isH=x.pos===h.heroPos,cs=isH?h.hero:(h.shown[x.pos]||[]),n=GAMES[h.game].cards;
       const w1=(h.winners||[]).includes(x.pos),w2=(h.winners2||[]).includes(x.pos);
-      return `<div class="wrow ${w1||w2?'won':''} ${n>2?'many':''}"><span class="wname">${pName(h,x.pos)}${madeHTML(h,cs)}</span>
+      return `<div class="wrow ${w1||w2?'won':''} ${n>2?'many':''}"><span class="wname">${pName(h,x.pos)}${madeHTML(h,cs,lh.filter(c=>c!==cs))}</span>
         <button class="wcards ${n>2?'xs':'sm'}" data-a="show" data-v="${x.pos}" aria-label="Cards for ${x.pos}">${cards(Array.from({length:n},(_,i)=>cs[i]||null))}${soTag(h,isH?'@hero':x.pos)}</button>
         ${dbl?`<button class="wbtn ${w1?'on':''}" data-a="win" data-v="1:${x.pos}">B1</button><button class="wbtn ${w2?'on':''}" data-a="win" data-v="2:${x.pos}">B2</button>`
-          :`<button class="wbtn ${w1?'on':''}" data-a="win" data-v="1:${x.pos}">${w1?'Won':'Win?'}</button>`}</div>`}).join('')}</div></div>`;
+          :`<button class="wbtn ${w1?'on':''}" data-a="win" data-v="1:${x.pos}">${w1?'Won':'Win?'}</button>`}</div>`}).join('')}</div>${sdSummary(h,S,settle(h,S))}</div>`;
   }else html+=brds+(chop?`<div class="sec"><div class="chop-note"><b>Chopped</b>Folded to the blinds, so the SB and BB took their blinds back. Tap back to change it.</div></div>`:'');
   html+=`<div class="sec"><div class="lbl">Your result <span>${st.net==null?'pick a winner or type it':st.rake?'auto · after '+money(h,st.rake)+' rake':'auto · no rake set'}</span></div><div class="netbox"><b class="${st.net>0?'pos':st.net<0?'neg':''}">${st.net==null?'–':money(h,st.net,true)}</b><button class="mini" data-a="netsign" aria-label="Flip sign">±</button><input id="f-net" data-f="net" inputmode="decimal" placeholder="override ${h.cur||'$'}" value="${esc(h.net)}" aria-label="Override result"></div></div>`;
   html+=tagsHTML(h);
@@ -1627,7 +1693,8 @@ function rDetail(){
   if(h.actions.length)html+=`<div class="sec">${logHTML(h,S)}</div><button class="list-btn" data-a="replay" style="margin-top:4px"><span>Replay hand<small>Step through it on the table</small></span>${I.play}</button>`;
   const sh=Object.entries(h.shown||{}).filter(([p,c])=>c.length);
   const shRows=[...(h.hero.length&&h.board.length>=3?[[h.heroPos,h.hero]]:[]),...sh];
-  if(shRows.length&&(sh.length||madeHTML(h,h.hero)))html+=`<div class="sec"><div class="lbl">${sh.length?'Showdown':'Your hand'}</div><div class="wlist">${shRows.map(([p,c])=>`<div class="wrow"><span class="wname">${pName(h,p)||'?'}${madeHTML(h,c)}</span><span class="wcards ${c.length>2?'xs':'sm'}">${p===h.heroPos?heroCards(h):cards(Array.from({length:Math.max(c.length,GAMES[h.game].cards)},(_,i)=>c[i]||null))+soTag(h,p)}</span></div>`).join('')}</div></div>`;
+  const holesAll=shRows.map(r=>r[1]),wonSet=new Set(st.W||[]),sdDone=S.done==='showdown'&&!st.chop;
+  if(shRows.length&&(sh.length||madeHTML(h,h.hero)))html+=`<div class="sec"><div class="lbl">${sh.length?'Showdown':'Your hand'}</div><div class="wlist">${shRows.map(([p,c],i)=>{const fo=S.P[p]&&S.P[p].folded,wn=sdDone&&wonSet.has(p);return `<div class="wrow ${wn?'won':''}"><span class="wname">${pName(h,p)||'?'}${wn?`<span class="wtag">${(st.Ws||[]).some(w=>w.length>1&&w.includes(p))?'Split':'Won'}</span>`:''}${fo?' <small>folded</small>':''}${madeHTML(h,c,holesAll.filter((_,j)=>j!==i&&!(S.P[shRows[j][0]]&&S.P[shRows[j][0]].folded)))}</span><span class="wcards ${c.length>2?'xs':'sm'}">${p===h.heroPos?heroCards(h):cards(Array.from({length:Math.max(c.length,GAMES[h.game].cards)},(_,i)=>c[i]||null))+soTag(h,p)}</span></div>`}).join('')}</div>${sh.length?sdSummary(h,S,st):''}</div>`;
   html+=equityHTML(h);
   if(!ro&&!h.sample){const ps=playersInHand(h);if(ps.length)html+=`<div class="sec"><div class="lbl">Players in this hand <span>tap to name them</span></div><div class="btn-line">${ps.map(p=>{const v=h.villains&&vById(h.villains[p]);return `<button class="list-btn" data-a="linkplayer" data-v="${p}"><span>${p}${v?` · <b>${esc(v.name)}</b>`:''}<small>${v?esc((v.note||'No notes yet').slice(0,70)):'Tap to say who this was'}</small></span>${v?I.next:I.plus}</button>`}).join('')}</div></div>`}
   if(ro||h.sample){if(h.notes)html+=`<div class="sec"><div class="lbl">Notes</div><div class="notes">${esc(h.notes)}</div></div>`}
@@ -1944,10 +2011,9 @@ const PL={
 function shiftPos(n,p){const cw=clockwise(n),i=cw.indexOf(p);return i<0?null:cw[(i-1+cw.length)%cw.length]}
 function endStacks(h){
   const S=sim(h),st=settle(h,S),out={};
-  const u=st.u,known=st.Ws.length&&st.Ws.every(w=>w.length)&&!!S.done;
-  const paid=st.total-st.rake;
+  const u=st.u;
   for(const p of POS[h.n]){const x=S.P[p];let v=x.stack-x.ante-x.inv+(u&&u.p==p?u.amt:0);
-    if(known)st.Ws.forEach(w=>{if(w.includes(p))v+=paid/st.Ws.length/w.length});else if(!x.folded&&!S.done)v=x.stack;
+    if(S.done)v+=(st.won||{})[p]||0;else if(!x.folded)v=x.stack;
     out[p]=r2(v)}
   if(h.heroPos&&st.net!=null)out[h.heroPos]=r2(stackOf(h,h.heroPos)+st.net);
   return out;
@@ -2008,11 +2074,13 @@ const realHands=()=>DB.hands.filter(h=>!h.sample);
 
 /* per-hand facts for stats */
 function handFacts(h){
-  const S=sim(h),st=settle(h,S),hp=h.heroPos,f={h,S,net:st.net,pos:hp,acted:h.actions.length>0};
-  if(!hp||!f.acted)return f;
+  const S=sim(h),st=settle(h,S),hp=h.heroPos,f={h,S,net:st.net,pos:hp,acted:false};
+  // counts toward VPIP/PFR/3-bet only when the hand has the hero's own preflop decision (a walk or an unfinished hand doesn't)
+  f.acted=!!hp&&S.ev.some(e=>e.s===0&&e.p===hp);
+  if(!f.acted)return f;
   let rc=1,vpip=false,pfr=false,tb=false,tbOpp=false;
   for(const e of S.ev){if(e.s!==0)continue;
-    if(e.p===hp){if(rc==2)tbOpp=true;if(e.t=='c'||e.t=='r'||e.t=='b'||(e.allin&&e.add>0))vpip=true;if(e.t=='r'||e.t=='b'){pfr=true;if(rc==2)tb=true}}
+    if(e.p===hp){if(rc==2)tbOpp=true;if((e.t=='c'&&e.add>0)||e.t=='r'||e.t=='b'||(e.allin&&e.add>0))vpip=true;if(e.t=='r'||e.t=='b'){pfr=true;if(rc==2)tb=true}}
     if(e.t=='r'||e.t=='b')rc++}
   const x=S.P[hp],sawFlop=x&&(!x.folded||S.ev.some(e=>e.p===hp&&e.s>=1))&&(S.street>=1||S.done==='showdown');
   const sd=!!x&&!x.folded&&S.done!=='won'&&h.ended!=='chop'&&alive(S).length>1&&(S.done==='showdown'||Object.values(h.shown||{}).some(c=>c&&c.length));
@@ -2071,9 +2139,9 @@ function rStats(){
     ${tile('Non-showdown net',money({cur},nsdNet,true),nsdNet>0?'pos':nsdNet<0?'neg':'','pots won or lost before showdown')}
   </div></div>`;
   const order=['UTG','UTG+1','UTG+2','MP','LJ','HJ','CO','BTN','SB','BB'],byPos={};
-  F.filter(x=>x.pos).forEach(x=>{const b=byPos[x.pos]||(byPos[x.pos]={n:0,net:0,bb:0,v:0,a:0});b.n++;if(x.net!=null){b.net+=x.net;b.bb+=x.net/(x.h.bb||1)}if(x.acted){b.a++;if(x.vpip)b.v++}});
+  F.filter(x=>x.pos).forEach(x=>{const b=byPos[x.pos]||(byPos[x.pos]={n:0,nn:0,net:0,bb:0,v:0,a:0});b.n++;if(x.net!=null){b.nn++;b.net+=x.net;b.bb+=x.net/(x.h.bb||1)}if(x.acted){b.a++;if(x.vpip)b.v++}});
   const rows=order.filter(p=>byPos[p]);
-  if(rows.length)html+=`<div class="sec"><div class="lbl">By position</div><table class="ptable"><thead><tr><th>Seat</th><th>Hands</th><th>VPIP</th><th>Net</th><th>bb/hand</th></tr></thead><tbody>${rows.map(p=>{const b=byPos[p];return `<tr><td>${p}</td><td>${b.n}</td><td>${pct(b.v,b.a)}</td><td class="${b.net>0?'pos':b.net<0?'neg':''}">${money({cur},b.net,true)}</td><td>${b.n?Math.round(b.bb/b.n*10)/10:'–'}</td></tr>`}).join('')}</tbody></table></div>`;
+  if(rows.length)html+=`<div class="sec"><div class="lbl">By position</div><table class="ptable"><thead><tr><th>Seat</th><th>Hands</th><th>VPIP</th><th>Net</th><th>bb/hand</th></tr></thead><tbody>${rows.map(p=>{const b=byPos[p];return `<tr><td>${p}</td><td>${b.n}</td><td>${pct(b.v,b.a)}</td><td class="${b.net>0?'pos':b.net<0?'neg':''}">${money({cur},b.net,true)}</td><td>${b.nn?Math.round(b.bb/b.nn*10)/10:'–'}</td></tr>`}).join('')}</tbody></table></div>`;
   html+=`<p class="muted small">Logged hands are the ones you chose to save, so these numbers lean toward big and tricky spots, not every hand you played.</p>`;
   app.innerHTML=html;setDock(null);bindCharts();
 }
@@ -2137,16 +2205,18 @@ function allInPoint(h){
   return {street:st,board,holes,live,guessed};
 }
 function equity(h){
-  const k=JSON.stringify([h.hero,h.shown,h.board,h.actions,h.suit,h.shownSuit]);if(h._eqk===k)return h._eq;
+  const k=JSON.stringify([h.hero,h.shown,h.board,h.actions,h.suit,h.shownSuit,h.stacks,h.heroStack,h.rake,h.sb,h.bb,h.ante,h.straddle,h.net,h.winners,h.wManual,h.n,h.game,h.heroPos]);if(h._eqk===k)return h._eq;
   const ap=allInPoint(h);let res=null;
   if(ap){const om=GAMES[h.game].cards>2,used=new Set([...ap.board,...Object.values(ap.holes).flat()]),deck=[];for(const s of SUITS)for(const r of RANKS)if(!used.has(r+s))deck.push(r+s);
-    const need=5-ap.board.length,win={};ap.live.forEach(p=>win[p]=0);let N=0;
-    const score=b=>{let best=-1,W=[];for(const p of ap.live){const v=bestHand(ap.holes[p],b,om).v;if(v>best){best=v;W=[p]}else if(v==best)W.push(p)}W.forEach(p=>win[p]+=1/W.length);N++};
+    const need=5-ap.board.length,win={},hp=h.heroPos,st=settle(h,sim(h));ap.live.forEach(p=>win[p]=0);let N=0,heroGet=0;
+    // equity = share of the whole pot; expected result also respects side pots (you can only win what you matched)
+    const score=b=>{const val={};let best=-1,W=[];for(const p of ap.live){const v=val[p]=bestHand(ap.holes[p],b,om).v;if(v>best){best=v;W=[p]}else if(v==best)W.push(p)}W.forEach(p=>win[p]+=1/W.length);N++;
+      if(hp&&val[hp]!=null)for(const pt of st.pots){let bv=-1,PW=[];for(const p of pt.el){if(val[p]>bv){bv=val[p];PW=[p]}else if(val[p]==bv)PW.push(p)}if(PW.includes(hp))heroGet+=pt.amt/PW.length}};
     if(need==0)score(ap.board);
     else if(need<=2){for(let i=0;i<deck.length;i++){if(need==1){score([...ap.board,deck[i]]);continue}for(let j=i+1;j<deck.length;j++)score([...ap.board,deck[i],deck[j]])}}
     else{let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;const T=om?1500:4000;for(let t=0;t<T;t++){const d=deck.slice(),b=ap.board.slice();for(let q=0;q<need;q++){const j=q+Math.floor(rnd()*(d.length-q));[d[q],d[j]]=[d[j],d[q]];b.push(d[q])}score(b)}}
     const eq={};ap.live.forEach(p=>eq[p]=win[p]/N);
-    const st=settle(h,sim(h)),hp=h.heroPos;let ev=null;if(hp&&eq[hp]!=null){ev=r2(eq[hp]*(st.total-st.rake)-st.heroInv)}
+    let ev=null;if(hp&&eq[hp]!=null){ev=r2(heroGet/N*st.keep-st.heroInv)}
     res={street:ap.street,eq,ev,exact:need<=2,net:st.net,guessed:ap.guessed}}
   Object.defineProperty(h,'_eq',{value:res,writable:true,configurable:true,enumerable:false});Object.defineProperty(h,'_eqk',{value:k,writable:true,configurable:true,enumerable:false});
   return res}
