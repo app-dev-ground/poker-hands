@@ -641,7 +641,7 @@ const KEY='phk.v1';
 
 /* ============ storage ============ */
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.hands))return s}catch(e){}return null}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}if(typeof Cloud!='undefined'&&Cloud)Cloud.touch()}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 function newHand(){
@@ -1040,6 +1040,7 @@ function rList(){
   let net=0,cnt=0;shown.forEach(h=>{const v=settle(h,sim(h)).net;if(v!=null){net+=v;cnt++}});
   const cur=(shown[0]||DB.settings).cur||'$';
   let html=header('Hand Keeper','Live hands to review later','',`<button class="icon-btn" data-a="pl" aria-label="Profit and loss">${I.chart}</button>${eyeBtn()}<button class="icon-btn" data-a="go" data-v="settings" aria-label="Settings and export">${I.gear}</button>`);
+  html+=cloudAsk();
   if(DB.active)html+=`<button class="banner sessbar" data-a="pl"><div><b>Session · ${esc(DB.active.venue||'live')} · ${fmtDur(Date.now()-DB.active.start)}</b>In for ${money({cur:DB.settings.cur},num(DB.active.buyin))} · tap to rebuy or cash out</div></button>`;
   if(DB.draft&&DB.draft.hand)html+=`<div class="banner"><div><b>Unfinished hand</b>${esc(DB.draft.hand.heroPos||'')} ${DB.draft.hand.hero.map(cardTxt).join(' ')} · ${DB.draft.hand.actions.length} actions logged</div><button data-a="resume">Resume</button></div>`;
   const nq=all.filter(h=>h.quick&&!h.sample).length;
@@ -1692,6 +1693,7 @@ function rSettings(){
   const s=DB.settings;
   let html=header('Settings & export','Display, backups, exports',`<button class="icon-btn" data-a="go" data-v="list" aria-label="Back">${I.back}</button>`);
   const tog=(key,label,sub)=>`<button class="list-btn" data-a="toggle" data-v="${key}" role="switch" aria-checked="${!!s[key]}"><span>${label}<small>${sub}</small></span><span class="sw ${s[key]?'on':''}"></span></button>`;
+  html+=accountSec();
   html+=`<div class="sec"><div class="lbl">At the table</div><div class="btn-line">
     ${tog('wake','Keep screen on','Stops the phone locking while you enter a hand')}
     ${tog('discreet','Discreet mode','Dims the screen and hides your hole cards (tap them to peek)')}
@@ -1709,7 +1711,7 @@ function rSettings(){
     <button class="list-btn" data-a="dl-sess"><span>Download sessions (CSV)<small>Date, location, stakes, buy-in, cash-out, hours</small></span>${I.dl}</button>
     <button class="list-btn" data-a="import-file"><span>Import from file<small>A backup file, or a CSV of sessions or hands from a spreadsheet or other app</small></span>${I.next}</button>
   </div><input type="file" id="impfile" accept=".json,.csv,.txt,text/csv,application/json" hidden></div>`;
-  html+=`<div class="sec"><div class="lbl">Backup <span>hands live on this device only</span></div><div class="btn-line">
+  html+=`<div class="sec"><div class="lbl">Backup <span>${Cloud.signedIn()?'also saved to your account':'hands live on this device only'}</span></div><div class="btn-line">
     <button class="list-btn" data-a="backup"><span>Copy backup<small>Paste it into a note or email to keep it safe</small></span>${I.copy}</button>
     <button class="list-btn" data-a="restore"><span>Restore from backup<small>Adds hands from a pasted backup</small></span>${I.next}</button>
     ${DB.hands.some(h=>h.sample)?`<button class="list-btn" data-a="clear-ex"><span>Remove example hands</span></button>`:''}
@@ -2323,8 +2325,231 @@ document.addEventListener('change',e=>{if(e.target.id!='impfile')return;const f=
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='newv'){e.preventDefault();A.linknew(e.target.closest('.row').querySelector('[data-a=linknew]').dataset.v)}if(e.key=='Enter'&&e.target.id=='dnewtag'){e.preventDefault();A.daddtag()}if(e.key=='Enter'&&e.target.id=='ea-amt'){e.preventDefault();A['ea-amt']()}if(e.key=='Enter'&&e.target.id=='q'){e.target.blur()}});
 {const sh=readShared();if(sh){ui.shared=sh;ui.openId='shared';view='shared'}}
 
+/* ============ account + cloud saving (Supabase) ============ */
+// Fill in from Supabase → Project Settings → API (Project URL and the anon / publishable key).
+// Both are meant to be public: row-level security in supabase/schema.sql keeps each account's rows private.
+// Left empty, the app runs exactly as before: no account section, everything stays on the device.
+const CLOUD_CFG={url:'https://gwrjowndbdwrplfwclax.supabase.co',key:'sb_publishable__LWgHl2zPrgF_VDngHOYDQ_gQ67HeH0'};
+var Cloud=(()=>{
+  const SK='phk.cloud',on=!!(CLOUD_CFG.url&&CLOUD_CFG.key),base=CLOUD_CFG.url.replace(/\/+$/,'');
+  const back=()=>location.origin+location.pathname;
+  let st={};try{st=JSON.parse(localStorage.getItem(SK))||{}}catch(e){}
+  st.known=st.known||{};st.q=st.q||{};st.lo=st.lo||[];
+  let busy=false,again=false,tmr=null,status='',err='';
+  const put=()=>{try{localStorage.setItem(SK,JSON.stringify(st))}catch(e){}};
+  const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))|0;return (h>>>0).toString(36)+s.length.toString(36)};
+  const user=()=>st.sess&&st.sess.user;
+  const signedIn=()=>!!(on&&st.sess&&!st.sess.dead);
+
+  /* ---- HTTP ---- */
+  async function req(path,opt={},auth=true){
+    const h={apikey:CLOUD_CFG.key,'Content-Type':'application/json',...(opt.headers||{})};
+    if(auth){const t=await token();h.Authorization='Bearer '+t}
+    const r=await fetch(base+path,{method:opt.method||'GET',headers:h,body:opt.body?JSON.stringify(opt.body):undefined});
+    if(r.status==401&&auth&&!opt.retried){await refresh(true);return req(path,{...opt,retried:1},auth)}
+    const txt=await r.text();let j=null;try{j=txt?JSON.parse(txt):null}catch(e){}
+    if(!r.ok){const e=new Error((j&&(j.msg||j.error_description||j.message||j.error))||('Server error '+r.status));e.status=r.status;e.code=j&&(j.error_code||j.code);throw e}
+    return j}
+  function setSess(j){st.sess={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:j.expires_at||Math.floor(Date.now()/1000)+(+j.expires_in||3600),user:{id:j.user.id,email:j.user.email}};put()}
+  async function token(){
+    const s=st.sess;if(!s||s.dead)throw Object.assign(new Error('Not signed in'),{status:401});
+    if(s.expires_at*1000-60000>Date.now())return s.access_token;
+    await refresh();return st.sess.access_token}
+  async function refresh(){
+    const s=st.sess;if(!s)throw new Error('Not signed in');
+    try{const j=await req('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:s.refresh_token}},false);setSess(j)}
+    catch(e){if(e.status>=400&&e.status<500){s.dead=true;put();rerender()}throw e}}
+
+  /* ---- what gets saved: hands (not examples), sessions, settings ---- */
+  function items(){
+    const m=new Map(),lo=new Set(st.lo);
+    DB.hands.forEach(h=>{const k='hand:'+h.id;if(!h.sample&&!lo.has(k))m.set(k,h)});
+    (DB.sessions||[]).forEach(s=>{const k='session:'+s.id;if(!lo.has(k))m.set(k,s)});
+    (DB.villains||[]).forEach(v=>{const k='player:'+v.id;if(!lo.has(k))m.set(k,v)});
+    m.set('settings:settings',DB.settings);
+    return m}
+  function scan(){
+    const m=items(),now=Date.now();
+    m.forEach((v,k)=>{const h=hash(JSON.stringify(v));if(st.known[k]!==h){st.known[k]=h;st.q[k]={m:now}}});
+    Object.keys(st.known).forEach(k=>{if(!m.has(k)&&!st.lo.includes(k)){delete st.known[k];st.q[k]={m:now,d:1}}});
+    put()}
+  async function push(){
+    const all=Object.keys(st.q);if(!all.length)return;
+    const m=items(),uid=user().id;let fail=null;
+    // One kind at a time, so a problem with one kind (e.g. an older database schema) never holds up hands.
+    for(const kind of [...new Set(all.map(k=>k.split(':')[0]))]){const keys=all.filter(k=>k.split(':')[0]==kind);
+    try{for(let i=0;i<keys.length;i+=200){
+      const part=keys.slice(i,i+200),sent={};
+      const rows=part.map(k=>{const q=st.q[k],[kind,...r]=k.split(':'),id=r.join(':'),v=m.get(k);sent[k]=q.m;
+        return {user_id:uid,kind,id,data:q.d||!v?null:v,deleted:!!(q.d||!v),mtime:q.m}});
+      await req('/rest/v1/records?on_conflict=user_id,kind,id',{method:'POST',body:rows,headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});
+      part.forEach(k=>{if(st.q[k]&&st.q[k].m===sent[k])delete st.q[k]});put()}}
+    catch(e){if(e instanceof TypeError||e.status==401)throw e;fail=fail||e}}
+    if(fail)throw fail}
+  async function pull(){
+    let changed=false,off=0;const cur=st.cursor||'1970-01-01T00:00:00Z';let max=cur;
+    for(;;){
+      const rows=await req(`/rest/v1/records?select=kind,id,data,deleted,mtime,updated_at&updated_at=gt.${encodeURIComponent(cur)}&order=updated_at.asc,kind.asc,id.asc&limit=500&offset=${off}`);
+      rows.forEach(r=>{if(r.updated_at>max)max=r.updated_at;if(merge(r))changed=true});
+      if(rows.length<500)break;off+=rows.length}
+    st.cursor=max;put();
+    if(changed){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}rerender()}}
+  function merge(r){
+    const k=r.kind+':'+r.id,q=st.q[k];
+    if(q&&q.m>=(+r.mtime||0))return false; // this device has a newer unsent change
+    if(q)delete st.q[k];
+    if(r.kind=='settings'){if(r.deleted||!r.data)return false;const h=hash(JSON.stringify(r.data));if(st.known[k]===h)return false;
+      Object.assign(DB.settings,r.data);st.known[k]=hash(JSON.stringify(DB.settings));return true}
+    const list=r.kind=='hand'?DB.hands:r.kind=='session'?(DB.sessions=DB.sessions||[]):r.kind=='player'?(DB.villains=DB.villains||[]):null;if(!list)return false;
+    const i=list.findIndex(x=>x.id==r.id);
+    if(r.deleted||!r.data){delete st.known[k];if(i<0)return false;list.splice(i,1);return true}
+    const h=hash(JSON.stringify(r.data));if(st.known[k]===h&&i>=0)return false;
+    st.known[k]=h;if(i>=0)list[i]=r.data;else list.push(r.data);return true}
+
+  /* ---- sync loop ---- */
+  async function sync(){
+    if(!signedIn()||st.choose)return;if(busy){again=true;return}
+    busy=true;status='syncing';rerenderStatus();
+    try{scan();await push();await pull();st.last=Date.now();put();status='';err=''}
+    catch(e){status=navigator.onLine===false||e instanceof TypeError?'offline':'error';err=e.message||''}
+    busy=false;rerenderStatus();if(again){again=false;soon(500)}}
+  function soon(ms){if(!signedIn())return;clearTimeout(tmr);tmr=setTimeout(sync,ms==null?2000:ms)}
+  addEventListener('online',()=>soon(0));
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')soon(0)});
+  setInterval(()=>{if(document.visibilityState==='visible')soon(0)},90000);
+
+  /* ---- re-render only screens that show saved data, never mid-entry ---- */
+  function rerender(){if(['list','pl','detail','settings','stats','players','player'].includes(view)&&document.getElementById('modal').hidden)render()}
+  function rerenderStatus(){const el=document.getElementById('cloudstat');if(el)el.textContent=statusText()}
+  function statusText(){
+    const n=Object.keys(st.q).length;
+    if(st.sess&&st.sess.dead)return 'Signed out on the server. Sign in again to keep saving.';
+    if(status=='syncing')return 'Saving to your account…';
+    if(status=='offline')return n?`${n} change${n==1?'':'s'} will upload when you have signal`:'Offline. Changes upload when you have signal.';
+    if(status=='error')return 'Could not reach your account: '+err;
+    if(n)return `${n} change${n==1?'':'s'} waiting to upload`;
+    return st.last?'All hands saved · '+ago(st.last):'Not synced yet'}
+  const ago=t=>{const s=(Date.now()-t)/1000;return s<60?'just now':s<3600?Math.floor(s/60)+' min ago':s<86400?Math.floor(s/3600)+' h ago':new Date(t).toLocaleDateString()};
+
+  /* ---- sign in, sign up, sign out ---- */
+  function guestCounts(){const lo=new Set(st.lo);return {h:DB.hands.filter(h=>!h.sample&&!lo.has('hand:'+h.id)).length,s:(DB.sessions||[]).filter(s=>!lo.has('session:'+s.id)).length}}
+  async function started(j){
+    const same=user()&&user().id==j.user.id;setSess(j);
+    if(same){document.getElementById('modal').hidden=true;toast('Signed in');soon(0);rerender();return} // signing back in: keep this device's unsent changes
+    st.known={};st.q={};st.cursor='';st.lo=[];put();
+    const g=guestCounts();
+    // Pull first so the account's own settings and hands arrive, then decide about this device's hands.
+    try{await pull()}catch(e){}
+    // Hands entered before signing in move into the account automatically, so nothing is entered twice.
+    const parts=[g.h&&`${g.h} hand${g.h==1?'':'s'}`,g.s&&`${g.s} session${g.s==1?'':'s'}`].filter(Boolean).join(' and ');
+    document.getElementById('modal').hidden=true;
+    toast(parts?`Signed in · moving ${parts} from this phone into your account`:'Signed in');soon(0);
+    rerender()}
+  function chose(){delete st.choose;put()}
+  function markLocal(){chose();const m=items();m.forEach((v,k)=>{if(k!='settings:settings'&&!(k in st.known))st.lo.push(k)});st.lo=[...new Set(st.lo)];put()}
+  async function signIn(email,password){started(await req('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}},false))}
+  async function signUp(email,password){
+    const j=await req('/auth/v1/signup?redirect_to='+encodeURIComponent(back()),{method:'POST',body:{email,password}},false);
+    if(j&&j.access_token)return started(j),'in';
+    return 'confirm'}
+  async function recover(email){await req('/auth/v1/recover?redirect_to='+encodeURIComponent(back()),{method:'POST',body:{email}},false)}
+  async function setPassword(password){await req('/auth/v1/user',{method:'PUT',body:{password}})}
+  async function signOut(){
+    if(st.choose)markLocal(); // never drop hands the person hasn't decided to upload
+    try{if(st.sess&&!st.sess.dead)await req('/auth/v1/logout',{method:'POST'})}catch(e){}
+    const lo=new Set(st.lo);
+    // The account's hands stay in the cloud; take them off this device. Hands kept "on this phone only" stay.
+    DB.hands=DB.hands.filter(h=>h.sample||lo.has('hand:'+h.id));
+    DB.sessions=(DB.sessions||[]).filter(s=>lo.has('session:'+s.id));
+    DB.villains=(DB.villains||[]).filter(v=>lo.has('player:'+v.id));
+    if(DB.draft&&DB.draft.hand&&!lo.has('hand:'+DB.draft.hand.id))DB.draft=null;
+    st={known:{},q:{},lo:[]};put();try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}}
+  // Links from Supabase emails (confirm address, reset password) land here with the session in the URL hash.
+  async function fromLink(){
+    if(!on||!/access_token=|error_description=/.test(location.hash))return;
+    const p=new URLSearchParams(location.hash.slice(1));history.replaceState(null,'',location.pathname+location.search);
+    if(p.get('error_description')){toast(p.get('error_description').replace(/\+/g,' '));return}
+    const t={access_token:p.get('access_token'),refresh_token:p.get('refresh_token'),expires_in:p.get('expires_in'),expires_at:+p.get('expires_at')||0};
+    try{
+      const u=await fetch(base+'/auth/v1/user',{headers:{apikey:CLOUD_CFG.key,Authorization:'Bearer '+t.access_token}}).then(r=>r.ok?r.json():Promise.reject(new Error('Link expired')));
+      if(user()&&user().id==u.id){setSess({...t,user:u})}else{await started({...t,user:u})}
+      if(p.get('type')=='recovery')A['cl-newpw']();else if(p.get('type')=='signup')toast('Email confirmed · signed in');
+    }catch(e){toast(e.message||'That link has expired')}}
+
+  return {on,signedIn,user,statusText,sync,soon,touch:()=>soon(),signIn,signUp,recover,setPassword,signOut,markLocal,
+    pending:()=>Object.keys(st.q).length,dead:()=>!!(st.sess&&st.sess.dead),localOnly:()=>st.lo.length,
+    uploadLocal:()=>{st.lo=[];put();sync()},upload:()=>{chose();sync()},choosing:()=>!!st.choose,fromLink};
+})();
+
+function accountSec(){
+  if(!Cloud.on)return '';
+  if(!Cloud.user())return `<div class="sec"><div class="lbl">Account</div><div class="btn-line">
+    <button class="list-btn" data-a="cl-auth"><span>Save to the cloud (optional)<small>Right now hands are saved on this phone only. Sign in or create an account to back them up and see them on other devices. Hands already here move in automatically.</small></span>${I.next}</button></div></div>`;
+  const lo=Cloud.localOnly();
+  if(Cloud.choosing())return `<div class="sec"><div class="lbl">Account <span>${esc(Cloud.user().email)}</span></div><div class="btn-line">
+    <button class="list-btn" data-a="cl-upload"><span>Upload this phone's hands<small>Saves the hands and sessions already on this device to your account</small></span>${I.next}</button>
+    <button class="list-btn" data-a="cl-keep"><span>Keep them on this phone only<small>New hands still save to your account</small></span></button>
+    <button class="list-btn" data-a="cl-signout"><span>Sign out</span></button></div></div>`;
+  return `<div class="sec"><div class="lbl">Account <span>${esc(Cloud.user().email)}</span></div><div class="btn-line">
+    ${Cloud.dead()?`<button class="list-btn" data-a="cl-auth"><span>Sign in again<small id="cloudstat">${esc(Cloud.statusText())}</small></span>${I.next}</button>`
+      :`<button class="list-btn" data-a="cl-sync"><span>Save now<small id="cloudstat">${esc(Cloud.statusText())}</small></span>${I.check}</button>`}
+    ${lo?`<button class="list-btn" data-a="cl-uplocal"><span>Upload ${lo} item${lo==1?'':'s'} kept on this phone<small>Hands and sessions you chose not to upload when you signed in</small></span>${I.next}</button>`:''}
+    <button class="list-btn" data-a="cl-signout"><span>Sign out<small>Your hands stay in your account and leave this device</small></span></button>
+  </div></div>`}
+// One-time, dismissible choice for people without an account: keep saving on this phone, or make an account.
+function cloudAsk(){
+  if(!Cloud.on||Cloud.user()||DB.settings.saveChoice||!DB.hands.some(h=>!h.sample))return '';
+  return `<div class="banner" role="region" aria-label="Where your hands are saved" style="flex-direction:column;align-items:stretch"><div><b>Your hands are saved on this phone</b><br>That's all you need. Want a backup, or your hands on other devices? Make a free account and the hands you've already logged move into it. You can do it any time in Settings.</div>
+    <div class="row" style="flex-wrap:wrap"><button class="big ghost" style="flex:1 1 140px;min-width:0" data-a="cl-local">Not now</button><button class="big primary" style="flex:1 1 140px;min-width:0" data-a="cl-ask-up">Create account</button></div></div>`}
+function authModal(mode,msg){
+  const up=mode=='up',fp=mode=='forgot';
+  openModal(`<h3>${fp?'Reset your password':up?'Create an account':'Sign in'}</h3>
+    <p class="muted">${fp?"We'll email you a link to set a new password.":up?'Hands already on this phone move into your new account, and show up on any device you sign in on.':'Hands already on this phone are added to your account.'}</p>
+    <form id="authform" class="btn-line" style="margin-top:10px" novalidate>
+      <input id="au-email" type="email" inputmode="email" autocomplete="email" placeholder="Email" required>
+      ${fp?'':`<input id="au-pw" type="password" autocomplete="${up?'new-password':'current-password'}" placeholder="Password${up?' (8+ characters)':''}" minlength="${up?8:1}" required>`}
+      <p id="au-msg" class="muted" role="status" style="margin:0;min-height:1.2em">${esc(msg||'')}</p>
+      <button class="big primary" type="submit">${fp?'Send reset link':up?'Create account':'Sign in'}</button>
+    </form>
+    <div class="row" style="margin-top:10px;justify-content:space-between">
+      ${up||fp?'<button class="big ghost" data-a="cl-mode" data-v="in">I have an account</button>':'<button class="big ghost" data-a="cl-mode" data-v="up">Create account</button><button class="big ghost" data-a="cl-mode" data-v="forgot">Forgot password</button>'}
+    </div>`);
+  const f=document.getElementById('authform');f.dataset.mode=mode;
+  setTimeout(()=>{const e=document.getElementById('au-email');if(e&&!e.value)e.focus()},50)}
+document.addEventListener('submit',async e=>{
+  if(e.target.id!='authform')return;e.preventDefault();
+  const mode=e.target.dataset.mode,em=document.getElementById('au-email').value.trim(),pwEl=document.getElementById('au-pw'),pw=pwEl?pwEl.value:'';
+  const msg=t=>{const m=document.getElementById('au-msg');if(m)m.textContent=t},btn=e.target.querySelector('[type=submit]');
+  if(!/^\S+@\S+\.\S+$/.test(em))return msg('Enter your email address');
+  if(mode!='forgot'&&!pw)return msg('Enter your password');
+  if(mode=='up'&&pw.length<8)return msg('Use at least 8 characters');
+  if(navigator.onLine===false)return msg("You're offline. Try again when you have signal.");
+  btn.disabled=true;msg(mode=='forgot'?'Sending…':mode=='up'?'Creating your account…':'Signing in…');
+  try{
+    if(mode=='in')await Cloud.signIn(em,pw);
+    else if(mode=='up'){if(await Cloud.signUp(em,pw)=='confirm')openModal(`<h3>Check your email</h3><p class="muted">We sent a link to <b>${esc(em)}</b>. Open it on this phone to finish creating your account.</p><button class="big primary" data-a="modal-close" style="margin-top:10px">OK</button>`)}
+    else{await Cloud.recover(em);openModal(`<h3>Check your email</h3><p class="muted">If <b>${esc(em)}</b> has an account, a reset link is on its way. Open it on this phone.</p><button class="big primary" data-a="modal-close" style="margin-top:10px">OK</button>`)}
+  }catch(x){btn.disabled=false;msg(/invalid login|invalid_credentials/i.test(x.message+(x.code||''))?'Wrong email or password':/already registered|user_already_exists/i.test(x.message+(x.code||''))?'That email already has an account. Sign in instead.':x instanceof TypeError?"Couldn't reach the server. Check your signal.":x.message)}
+});
+Object.assign(A,{
+  'cl-auth':()=>authModal('in'),
+  'cl-local':()=>{DB.settings.saveChoice='local';save();render()},
+  'cl-ask-up':()=>authModal('up'),
+  'cl-mode':v=>{const em=(document.getElementById('au-email')||{}).value||'';authModal(v);document.getElementById('au-email').value=em},
+  'cl-sync':()=>{Cloud.sync();toast('Saving to your account')},
+  'cl-upload':()=>{document.getElementById('modal').hidden=true;Cloud.upload();toast('Uploading your hands');render()},
+  'cl-keep':()=>{Cloud.markLocal();document.getElementById('modal').hidden=true;Cloud.sync();toast('Kept on this phone. Upload them later in Settings.');render()},
+  'cl-uplocal':()=>{Cloud.uploadLocal();toast('Uploading');render()},
+  'cl-signout':()=>{const n=Cloud.pending();openModal(`<h3>Sign out?</h3><p class="muted">${n?`<b>${n} change${n==1?' has':'s have'} not uploaded yet</b> and will be lost if you sign out now. Get signal and tap Save now first.`:'Your hands stay safe in your account. They leave this device until you sign in again.'}</p><div class="row" style="margin-top:12px"><button class="big ghost" data-a="modal-close">Cancel</button><button class="big ${n?'ghost danger':'primary'}" data-a="cl-signout-ok">${n?'Sign out anyway':'Sign out'}</button></div>`)},
+  'cl-signout-ok':async()=>{await Cloud.signOut();document.getElementById('modal').hidden=true;toast('Signed out');view='settings';render()},
+  'cl-newpw':()=>openModal(`<h3>Set a new password</h3><input id="au-newpw" type="password" autocomplete="new-password" placeholder="New password (8+ characters)"><p id="au-msg" class="muted" style="min-height:1.2em"></p><button class="big primary" data-a="cl-newpw-ok">Save password</button>`),
+  'cl-newpw-ok':async()=>{const p=document.getElementById('au-newpw').value,m=document.getElementById('au-msg');if(p.length<8){m.textContent='Use at least 8 characters';return}
+    try{await Cloud.setPassword(p);document.getElementById('modal').hidden=true;toast('Password updated')}catch(x){m.textContent=x.message}},
+});
+
 if(DB.draft&&DB.draft.hand&&!DB.draft.hand.heroPos&&!DB.draft.hand.hero.length)DB.draft=null;
 render();
+Cloud.fromLink();Cloud.soon(0);
 </script>
 
 <script>
