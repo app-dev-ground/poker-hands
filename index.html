@@ -2374,14 +2374,18 @@ var Cloud=(()=>{
     Object.keys(st.known).forEach(k=>{if(!m.has(k)&&!st.lo.includes(k)){delete st.known[k];st.q[k]={m:now,d:1}}});
     put()}
   async function push(){
-    const keys=Object.keys(st.q);if(!keys.length)return;
-    const m=items(),uid=user().id;
-    for(let i=0;i<keys.length;i+=200){
+    const all=Object.keys(st.q);if(!all.length)return;
+    const m=items(),uid=user().id;let fail=null;
+    // One kind at a time, so a problem with one kind (e.g. an older database schema) never holds up hands.
+    for(const kind of [...new Set(all.map(k=>k.split(':')[0]))]){const keys=all.filter(k=>k.split(':')[0]==kind);
+    try{for(let i=0;i<keys.length;i+=200){
       const part=keys.slice(i,i+200),sent={};
       const rows=part.map(k=>{const q=st.q[k],[kind,...r]=k.split(':'),id=r.join(':'),v=m.get(k);sent[k]=q.m;
         return {user_id:uid,kind,id,data:q.d||!v?null:v,deleted:!!(q.d||!v),mtime:q.m}});
       await req('/rest/v1/records?on_conflict=user_id,kind,id',{method:'POST',body:rows,headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});
       part.forEach(k=>{if(st.q[k]&&st.q[k].m===sent[k])delete st.q[k]});put()}}
+    catch(e){if(e instanceof TypeError||e.status==401)throw e;fail=fail||e}}
+    if(fail)throw fail}
   async function pull(){
     let changed=false,off=0;const cur=st.cursor||'1970-01-01T00:00:00Z';let max=cur;
     for(;;){
