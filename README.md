@@ -28,3 +28,6 @@ Accounts are optional and off until the app is pointed at a Supabase project. Wi
 4. Project Settings → API: copy the **Project URL** and the **anon / publishable key** into `CLOUD_CFG` near the end of `app.html`, then run `python3 build.py`. Both values are public by design; row-level security keeps each account's data private. Never put the `service_role` / secret key in the app.
 
 How it syncs: each hand, session, player note and the settings are one row in `records`. The device keeps working offline and queues changes; when online it uploads them, then downloads anything newer from your other devices. If two devices edit the same hand, the most recent edit wins. Hands logged before signing up or signing in move into the account automatically. Signing out removes the account's hands from that device (they stay in the account).
+
+## Privacy and compliance notes
+Not legal advice. Fonts are self-hosted in `fonts/` (no requests to Google). There is no analytics or session replay, no marketing email (Supabase only sends sign-in and password-reset emails), no payments, and no public user uploads (imports and synced hands are private to the account). Creating an account requires confirming the person is 18 or older; the time of that confirmation is saved in the account's user metadata.
