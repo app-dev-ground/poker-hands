@@ -16,8 +16,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#111111">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,900&family=Barlow+Condensed:wght@500;600;700&family=Archivo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* Layout: single-column phone app; green felt table on top, thumb-zone controls docked to the bottom edge.
    Direction (gameday pass): loud, sporty, scoreboard-confident. Black header band, warm paper page,
@@ -2580,7 +2579,7 @@ var Cloud=(()=>{
   // Remember that this device asked for an email link, so a link that arrives here can be trusted to be the person's own.
   const expect=()=>{st.pend=Date.now();put()};
   async function signUp(email,password){
-    expect();const j=await req('/auth/v1/signup?redirect_to='+encodeURIComponent(back()),{method:'POST',body:{email,password}},false);
+    expect();const j=await req('/auth/v1/signup?redirect_to='+encodeURIComponent(back()),{method:'POST',body:{email,password,data:{age_18_confirmed_at:new Date().toISOString()}}},false);
     if(j&&j.access_token)return started(j),'in';
     return 'confirm'}
   async function recover(email){expect();await req('/auth/v1/recover?redirect_to='+encodeURIComponent(back()),{method:'POST',body:{email}},false)}
@@ -2646,6 +2645,7 @@ function authModal(mode,msg){
     <form id="authform" class="btn-line" style="margin-top:10px" novalidate>
       <input id="au-email" type="email" inputmode="email" autocomplete="email" placeholder="Email" required>
       ${fp?'':`<input id="au-pw" type="password" autocomplete="${up?'new-password':'current-password'}" placeholder="Password${up?' (8+ characters)':''}" minlength="${up?8:1}" required>`}
+      ${up?'<label class="muted" style="display:flex;gap:8px;align-items:center"><input id="au-age" type="checkbox" required style="width:auto;flex:none;margin:0"> I am 18 or older</label>':''}
       <p id="au-msg" class="muted" role="status" style="margin:0;min-height:1.2em">${esc(msg||'')}</p>
       <button class="big primary" type="submit">${fp?'Send reset link':up?'Create account':'Sign in'}</button>
     </form>
@@ -2661,6 +2661,7 @@ document.addEventListener('submit',async e=>{
   if(!/^\S+@\S+\.\S+$/.test(em))return msg('Enter your email address');
   if(mode!='forgot'&&!pw)return msg('Enter your password');
   if(mode=='up'&&pw.length<8)return msg('Use at least 8 characters');
+  if(mode=='up'&&!document.getElementById('au-age').checked)return msg('You must be 18 or older to create an account');
   if(navigator.onLine===false)return msg("You're offline. Try again when you have signal.");
   btn.disabled=true;msg(mode=='forgot'?'Sending…':mode=='up'?'Creating your account…':'Signing in…');
   try{
